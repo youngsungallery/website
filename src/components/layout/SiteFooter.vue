@@ -72,26 +72,10 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { logoutAdmin } from "@/lib/googleAuth";
 
 const route = useRoute();
 const router = useRouter();
-
-/**
- * ✅ GH Pages repo base 대응
- * - 현재 배포: https://youngsungallery.github.io/website/
- * - router history base도 /website/로 고정했으니, 여기선 "절대경로(/admin)"로 push 하면 자동으로 /website/admin 으로 감
- * - 다만 혹시 base 설정이 바뀌어도 안전하게, router.resolve를 써서 실제 href를 생성해 이동
- */
-
-function go(to) {
-  // router base를 고려한 최종 href를 얻어서 이동
-  const href = router.resolve(to).href;
-  // resolve().href 는 보통 "/website/admin" 같은 형태
-  window.history.pushState({}, "", href);
-  router.replace(to);
-}
 
 /* 관리자 페이지 여부 */
 const isAdmin = computed(() => route.path.startsWith("/admin"));
@@ -108,16 +92,14 @@ const adminLink = computed(() => {
    - 관리자에서: 무조건 로그아웃 후 홈으로 */
 async function handleAdminClick() {
   if (!isAdmin.value) {
-    // ✅ base(/website/) 포함된 경로로 안전 이동
     router.push(adminLink.value.to);
     return;
   }
 
   // 관리자 영역에서는 무조건 로그아웃
   try {
-    await signOut(auth);
+    logoutAdmin();
   } finally {
-    // ✅ base(/website/) 포함된 경로로 안전 이동
     router.replace(adminLink.value.to);
   }
 }

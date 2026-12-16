@@ -7,15 +7,13 @@
         <p class="page-desc">영선갤러리 관리 영역입니다.</p>
       </div>
 
-      <!-- ✅ 컴포넌트로 교체 -->
-      <StorageUsageBox />
     </header>
 
     <section class="admin-content">
-      <RouterLink to="/admin/exhibitions" class="admin-card">
+      <div class="admin-card admin-card-disabled" aria-disabled="true">
         <h3 class="card-title">전시 관리</h3>
-        <p class="card-desc">전시 등록 및 수정</p>
-      </RouterLink>
+        <p class="card-desc">전시 관리 시스템 개편 중</p>
+      </div>
 
       <RouterLink to="/admin/works" class="admin-card">
         <h3 class="card-title">작품 관리</h3>
@@ -29,10 +27,6 @@
     </section>
   </section>
 </template>
-
-<script setup>
-import StorageUsageBox from "@/components/admin/StorageUsageBox.vue";
-</script>
 
 <style scoped>
 .admin {
@@ -87,6 +81,11 @@ import StorageUsageBox from "@/components/admin/StorageUsageBox.vue";
   transform: translateY(-1px);
 }
 
+.admin-card-disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .card-title {
   font-size: 15px;
   font-weight: 600;
@@ -103,7 +102,5 @@ import StorageUsageBox from "@/components/admin/StorageUsageBox.vue";
     flex-direction: column;
   }
 
-  /* StorageUsageBox 자체가 width:340이라 모바일에서는 자연스럽게 내려오고,
-     필요하면 StorageUsageBox를 props로 width 100% 스타일로 바꿔도 됨 */
 }
 </style>

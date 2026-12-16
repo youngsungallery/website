@@ -1,78 +1,51 @@
 // FILE: src/router/index.js
 import { createRouter, createWebHistory } from "vue-router";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth, ADMIN_EMAIL } from "@/lib/firebase";
-
+import { getAdminSession, logoutAdmin } from "@/lib/googleAuth";
 import HomePage from "@/pages/HomePage.vue";
-import AdminPage from "@/pages/AdminPage.vue";
-import AdminLoginPage from "@/pages/admin/AdminLoginPage.vue";
 
-import AdminExhibitionsPage from "@/pages/admin/AdminExhibitionsPage.vue";
-import AdminWorksPage from "@/pages/admin/AdminWorksPage.vue";
-import AdminInquiriesPage from "@/pages/admin/AdminInquiriesPage.vue";
-
+const isGithubHost = window.location.hostname === "youngsungallery.github.io";
 const routes = [
   { path: "/", component: HomePage },
-
-  { path: "/admin/login", component: AdminLoginPage },
-
-  // 관리자 메인(카드 메뉴)
-  { path: "/admin", component: AdminPage, meta: { requiresAdmin: true } },
-
-  // 관리자 하위 메뉴 페이지들
-  {
-    path: "/admin/exhibitions",
-    component: AdminExhibitionsPage,
-    meta: { requiresAdmin: true },
-  },
-  {
-    path: "/admin/works",
-    component: AdminWorksPage,
-    meta: { requiresAdmin: true },
-  },
-  {
-    path: "/admin/inquiries",
-    component: AdminInquiriesPage,
-    meta: { requiresAdmin: true },
-  },
+  { path: "/admin/login", component: () => import("@/pages/admin/AdminLoginPage.vue") },
+  { path: "/admin", component: () => import("@/pages/AdminPage.vue"), meta: { requiresAdmin: true } },
+  { path: "/admin/exhibitions", redirect: "/admin" },
+  { path: "/admin/works", component: () => import("@/pages/admin/AdminWorksPage.vue"), meta: { requiresAdmin: true } },
+  { path: "/admin/inquiries", component: () => import("@/pages/admin/AdminInquiriesPage.vue"), meta: { requiresAdmin: true } },
 ];
 
+if (!isGithubHost) {
+  routes.push({
+    path: "/website/:rest(.*)*",
+    redirect: (to) => ({ path: "/" + (Array.isArray(to.params.rest) ? to.params.rest.join("/") : to.params.rest || ""), query: to.query, hash: to.hash }),
+  });
+}
+
 const router = createRouter({
-  // ✅ GH Pages 레포 배포 베이스 경로 고정 (https://youngsungallery.github.io/website/)
-  history: createWebHistory("/website/"),
+  history: createWebHistory(isGithubHost ? "/website/" : import.meta.env.BASE_URL),
   routes,
 });
 
-let authReady = null;
-
-function waitAuthReady() {
-  if (authReady) return authReady;
-
-  authReady = new Promise((resolve) => {
-    const unsub = onAuthStateChanged(auth, () => {
-      unsub();
-      resolve();
-    });
-  });
-
-  return authReady;
-}
-
 router.beforeEach(async (to) => {
-  if (!to.meta.requiresAdmin) return true;
-
-  await waitAuthReady();
-
-  const user = auth.currentUser;
-  const ok =
-    !!user &&
-    user.email &&
-    user.email.toLowerCase() === String(ADMIN_EMAIL || "").toLowerCase();
-
-  if (!ok) {
-    return { path: "/admin/login", query: { redirect: to.fullPath } };
-  }
+  if (!to.meta.requiresAdmin && to.path !== "/admin/login") return true;
+  const session = await getAdminSession();
+  if (to.path === "/admin/login") return session ? "/admin" : true;
+  if (!session) return { path: "/admin/login", query: { redirect: to.fullPath } };
   return true;
+});
+
+let expiryTimer;
+router.afterEach(async (to, _from, failure) => {
+  if (failure) return;
+  clearTimeout(expiryTimer);
+  if (!to.meta.requiresAdmin) return;
+  const session = await getAdminSession();
+  if (router.currentRoute.value.fullPath !== to.fullPath) return;
+  const expire = () => {
+    logoutAdmin();
+    if (router.currentRoute.value.meta.requiresAdmin) router.replace("/admin/login");
+  };
+  if (!session) expire();
+  else expiryTimer = setTimeout(expire, Math.max(0, session.expiresAt - Date.now()));
 });
 
 export default router;
