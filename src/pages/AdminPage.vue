@@ -6,7 +6,7 @@
         <h2 class="page-title">관리자 페이지</h2>
         <p class="page-desc">영선갤러리 관리 영역입니다.</p>
       </div>
-
+      <button class="logout-btn" type="button" @click="handleLogout">로그아웃</button>
     </header>
 
     <section class="admin-content">
@@ -27,6 +27,18 @@
     </section>
   </section>
 </template>
+
+<script setup>
+import { useRouter } from "vue-router";
+import { logoutAdmin } from "@/lib/googleAuth";
+
+const router = useRouter();
+
+function handleLogout() {
+  logoutAdmin();
+  return router.replace("/");
+}
+</script>
 
 <style scoped>
 .admin {
@@ -55,6 +67,23 @@
 .page-desc {
   font-size: 13px;
   color: #666;
+}
+
+.logout-btn {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  background: #fff;
+  color: #555;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.logout-btn:hover {
+  background: #f5f5f5;
+  color: #111;
 }
 
 .admin-content {

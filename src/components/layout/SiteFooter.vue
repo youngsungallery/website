@@ -72,7 +72,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { logoutAdmin } from "@/lib/googleAuth";
 
 const route = useRoute();
 const router = useRouter();
@@ -87,21 +86,10 @@ const adminLink = computed(() => {
     : { label: "관리자접속", to: { path: "/admin" } };
 });
 
-/* 클릭 동작
-   - 사이트에서: /admin으로 이동 (가드가 로그인 페이지로 보내줌)
-   - 관리자에서: 무조건 로그아웃 후 홈으로 */
-async function handleAdminClick() {
-  if (!isAdmin.value) {
-    router.push(adminLink.value.to);
-    return;
-  }
-
-  // 관리자 영역에서는 무조건 로그아웃
-  try {
-    logoutAdmin();
-  } finally {
-    router.replace(adminLink.value.to);
-  }
+/* 사이트 이동은 관리자 로그인 상태를 유지한다. */
+function handleAdminClick() {
+  if (isAdmin.value) return router.replace(adminLink.value.to);
+  return router.push(adminLink.value.to);
 }
 
 /* KST 시간 */
