@@ -8,9 +8,10 @@ const routes = [
   { path: "/", component: HomePage },
   { path: "/admin/login", component: () => import("@/pages/admin/AdminLoginPage.vue") },
   { path: "/admin", component: () => import("@/pages/AdminPage.vue"), meta: { requiresAdmin: true } },
-  { path: "/admin/exhibitions", redirect: "/admin" },
-  { path: "/admin/works", component: () => import("@/pages/admin/AdminWorksPage.vue"), meta: { requiresAdmin: true } },
-  { path: "/admin/inquiries", component: () => import("@/pages/admin/AdminInquiriesPage.vue"), meta: { requiresAdmin: true } },
+  { path: "/admin/exhibitions", redirect: { path: "/admin", query: { section: "exhibitions" } } },
+  { path: "/admin/lectures", redirect: { path: "/admin", query: { section: "lectures" } } },
+  { path: "/admin/works", redirect: { path: "/admin", query: { section: "works" } } },
+  { path: "/admin/inquiries", redirect: "/admin" },
 ];
 
 if (!isGithubHost) {

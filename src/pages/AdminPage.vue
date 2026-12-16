@@ -1,135 +1,259 @@
-<!-- src/pages/AdminPage.vue -->
 <template>
-  <section class="admin">
-    <header class="page-head">
-      <div class="head-left">
-        <h2 class="page-title">관리자 페이지</h2>
-        <p class="page-desc">영선갤러리 관리 영역입니다.</p>
+  <section class="manager">
+    <header class="top">
+      <div><h1>자료 관리</h1><p class="muted">전시 · 특강 · 작품</p></div>
+      <div class="actions">
+        <button :disabled="busy||!!editing" @click="reload">최신 자료 불러오기</button>
+        <button class="primary" :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button>
+        <button :disabled="busy" @click="handleLogout">로그아웃</button>
       </div>
-      <button class="logout-btn" type="button" @click="handleLogout">로그아웃</button>
     </header>
-
-    <section class="admin-content">
-      <div class="admin-card admin-card-disabled" aria-disabled="true">
-        <h3 class="card-title">전시 관리</h3>
-        <p class="card-desc">전시 관리 시스템 개편 중</p>
+    <p class="notice" :class="{error: isError}" role="status">{{ message }}</p>
+    <div class="tabs">
+      <button v-for="k in kinds" :key="k" class="tab" :class="{active:active===k}" :aria-pressed="active===k" :disabled="busy||!!editing" @click="selectKind(k)">
+        <strong>{{ labels[k] }} 관리</strong>
+        <span class="count">{{ state.ready ? counts[k].registered : '—' }}</span>
+        <span class="muted">신규 {{counts[k].new}} · 수정 {{counts[k].modified}} · 삭제 {{counts[k].deleted}}<template v-if="counts[k].conflict"> · 충돌 {{counts[k].conflict}}</template></span>
+      </button>
+    </div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>{{ labels[active] }} 관리</h2>
+        <div class="filters">
+          <input v-model="query" type="search" aria-label="자료 검색" placeholder="제목, 작가, 파일명 검색"/>
+          <select v-model="filter" aria-label="변경 상태">
+            <option value="all">전체 상태</option>
+            <option v-for="(name,key) in statuses" :key="key" :value="key">{{name}}</option>
+          </select>
+          <button class="primary" :disabled="!state.ready||busy||!storageOK" @click="openEditor()">+ 신규 등록</button>
+        </div>
       </div>
-
-      <RouterLink to="/admin/works" class="admin-card">
-        <h3 class="card-title">작품 관리</h3>
-        <p class="card-desc">작품 등록 및 상태 관리</p>
-      </RouterLink>
-
-      <RouterLink to="/admin/inquiries" class="admin-card">
-        <h3 class="card-title">문의 관리</h3>
-        <p class="card-desc">구입 문의 확인 및 답변</p>
-      </RouterLink>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>이미지</th><th>자료명</th><th>일정 / 정보</th><th>상태</th><th>관리</th></tr></thead>
+          <tbody>
+            <tr v-for="row in visibleRows" :key="row.id">
+              <td><img v-if="imageOf(active,row.item)" class="thumb" :src="imageOf(active,row.item)" alt="" loading="lazy" referrerpolicy="no-referrer"/><span v-else class="muted">—</span></td>
+              <td><strong>{{row.item.title||'(제목 없음)'}}</strong><br/><span class="muted">{{row.item.artistName||row.item.instructor||row.item.artist||fileName(row.item)}}</span></td>
+              <td>{{detail(row.item)}}</td>
+              <td><span class="status" :class="row.status">{{statuses[row.status]}}</span></td>
+              <td><button :disabled="busy||!storageOK" @click="openEditor(row)">{{row.status==='conflict'?'충돌 확인':'보기 / 수정'}}</button></td>
+            </tr>
+            <tr v-if="!visibleRows.length"><td colspan="5" class="empty">{{state.ready?'표시할 자료가 없습니다.':'원본을 불러와 주세요.'}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><button :disabled="page<=1" @click="page--">이전</button><span>{{page}} / {{pages}} · {{filtered.length}}건</span><button :disabled="page>=pages" @click="page++">다음</button></div>
     </section>
+    <p class="muted bottom">내보내기 ZIP을 풀어 GitHub의 public/data 폴더에 함께 업로드해 주세요. 전시·특강은 기존 exhibitions.json 형식을 유지합니다. 내보내기 후에도 변경 상태는 GitHub 반영을 확인할 때까지 유지됩니다.</p>
+    <p v-if="state.ready&&state.worksEnvelope===null" class="muted">작품 원본 파일 없음: 이미지 저장소에 있는 작품 파일명으로 신규 자료를 등록할 수 있습니다.</p>
+    <Teleport to="body">
+      <div v-if="editing" class="ys-editor-overlay" @keydown.esc="!busy&&closeEditor()">
+        <section class="ys-editor" role="dialog" aria-modal="true" aria-label="자료 편집">
+          <div class="top"><h2>{{labels[editing.kind]}} {{editing.id?'자료 수정':'신규 등록'}}</h2><button :disabled="busy" @click="closeEditor">닫기</button></div>
+          <form @submit.prevent="saveEditor">
+            <div class="formgrid">
+              <label v-for="field in schemas[editing.kind]" :key="field[0]">{{field[1]}}
+                <select v-if="field[2]==='exhibition'" v-model="form[field[0]]"><option value="">연결 없음</option><option v-for="ex in exhibitionOptions" :key="ex.id" :value="ex.id">{{ex.item.title}}</option></select>
+                <input v-else v-model="form[field[0]]" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
+              </label>
+              <div v-if="previewImage" class="image-preview"><img :src="previewImage" alt="이미지 미리보기" referrerpolicy="no-referrer"/></div>
+            </div>
+            <p v-if="editing.status==='conflict'" class="notice error">GitHub 원본도 변경되었습니다. 편집본 유지 또는 GitHub 원본 사용을 선택하세요.</p>
+            <div v-if="diffText" class="diff">{{diffText}}</div>
+            <p v-if="editorError" class="notice error" role="alert">{{editorError}}</p>
+            <div class="actions editor-actions">
+              <button v-if="editing.status!=='clean'&&editing.status!=='conflict'" type="button" :disabled="busy" @click="revertEditor">변경 취소</button>
+              <button v-if="editing.status==='conflict'" type="button" :disabled="busy" @click="revertEditor">GitHub 원본 사용</button>
+              <button v-if="editing.id&&editing.status!=='deleted'" type="button" class="danger" :disabled="busy" @click="deleteEditor">삭제 예정</button>
+              <button class="primary" :disabled="busy" type="submit">{{editing.status==='conflict'?'편집 자료로 해결':'임시 저장'}}</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </Teleport>
   </section>
 </template>
 
 <script setup>
-import { useRouter } from "vue-router";
-import { logoutAdmin } from "@/lib/googleAuth";
+import {computed,ref,onMounted,watch} from "vue";
+import {useRoute,useRouter} from "vue-router";
+import {logoutAdmin} from "@/lib/googleAuth";
+import {kinds,labels,initial,copy,same,fetchOriginal,reconcile,rowsFor,statsFor,editRecord,revertRecord,hasChanges,hasConflicts,exportFiles,zipFiles,restore,persist,fileName,imagePath,imageOf,kstDate} from "@/lib/adminData";
 
-const router = useRouter();
-
-function handleLogout() {
-  logoutAdmin();
-  return router.replace("/");
+const router=useRouter(),route=useRoute();
+const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
+const busy=ref(true),storageOK=ref(false),message=ref("GitHub 원본을 불러오는 중…"),isError=ref(false);
+const query=ref(""),filter=ref("all"),page=ref(1),perPage=12;
+const editing=ref(null),form=ref({}),editorError=ref("");
+const statuses={clean:"등록 완료",new:"신규",modified:"수정",deleted:"삭제 예정",conflict:"충돌"};
+const schemas={
+  exhibitions:[["title","전시명"],["artistName","작가"],["cardName","전시 구분"],["startDate","시작일","date"],["endDate","종료일","date"],["imageFileName","포스터 파일명"]],
+  lectures:[["title","특강명"],["instructor","강사"],["dateTime","특강 일시","datetime-local"],["exhibitionId","연결 전시","exhibition"],["imageFileName","포스터 파일명"]],
+  works:[["title","작품명"],["artist","작가"],["imageFileName","작품 이미지 파일명"],["year","제작 연도"],["medium","재료"],["size","규격"]],
+};
+const counts=computed(()=>Object.fromEntries(kinds.map(k=>[k,statsFor(state.value,k)])));
+const canExport=computed(()=>state.value.ready&&storageOK.value&&hasChanges(state.value)&&!hasConflicts(state.value));
+const filtered=computed(()=>{
+  const q=query.value.trim().toLowerCase(),k=active.value;
+  return rowsFor(state.value,k).filter(x=>(filter.value==="all"||filter.value===x.status)&&(!q||JSON.stringify(x.item).toLowerCase().includes(q))).sort((a,b)=>k==="works"?String(a.item.imageFileName||a.item.title).localeCompare(String(b.item.imageFileName||b.item.title),"ko",{numeric:true}):String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||"")));
+});
+const pages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/perPage)));
+const visibleRows=computed(()=>filtered.value.slice((page.value-1)*perPage,page.value*perPage));
+watch([query,filter,active],()=>{page.value=1});
+watch(pages,n=>{page.value=Math.min(page.value,n)});
+watch(()=>route.query.section,k=>{if(kinds.includes(k)&&!editing.value)selectKind(k)});
+function selectKind(k){active.value=k;query.value="";filter.value="all";page.value=1}
+function detail(v){
+  if(active.value==="exhibitions")return [kstDate(v.startDate),kstDate(v.endDate)||"상설"].filter(Boolean).join(" – ");
+  if(active.value==="lectures")return kstDate(v.dateTime,true);
+  return [v.artist,v.year,v.medium,v.size].filter(Boolean).join(" · ");
 }
+function notice(text,error=false){message.value=text;isError.value=error}
+async function saveState(next){state.value=await persist(next,state.value.revision)}
+async function refreshOriginal(){
+  const next=reconcile(state.value,await fetchOriginal());
+  if(storageOK.value)await saveState(next);
+  else state.value=next;
+  notice("원본 불러오기 완료 · 전시 "+counts.value.exhibitions.registered+"건 / 특강 "+counts.value.lectures.registered+"건 / 작품 "+counts.value.works.registered+"건"+(hasConflicts(state.value)?" · 충돌 확인 필요":"")+(storageOK.value?"":" · 임시 저장 불가 (읽기 전용)"),!storageOK.value);
+}
+async function reload(){
+  if(busy.value||editing.value)return;
+  busy.value=true;notice("GitHub 원본을 불러오는 중…");
+  try{await refreshOriginal()}catch(e){notice("원본 조회 또는 저장 실패: "+e.message+(state.value.ready?" · 기존 자료 표시 중":""),true)}
+  finally{busy.value=false}
+}
+onMounted(async()=>{
+  try{state.value=await restore();storageOK.value=true}catch(e){notice("임시 저장소를 사용할 수 없습니다. "+e.message,true)}
+  busy.value=false;await reload();
+});
+function fieldValue(item,key,type){
+  if(key==="imageFileName")return fileName(item);
+  if(type==="date")return kstDate(item[key]);
+  if(type==="datetime-local")return kstDate(item[key],true).replace(" ","T");
+  return item[key]??"";
+}
+const exhibitionOptions=computed(()=>{
+  const options=rowsFor(state.value,"exhibitions").filter(x=>x.status!=="deleted");
+  const current=form.value.exhibitionId;
+  if(current&&!options.some(x=>x.id===current))options.push({id:current,item:{title:"기존 연결 ("+current+")"}});
+  return options;
+});
+const previewImage=computed(()=>{
+  if(!editing.value)return "";
+  const name=String(form.value.imageFileName||"").trim();
+  if(name===fileName(editing.value.item))return imageOf(editing.value.kind,editing.value.item);
+  if(!name||/[\\/]/.test(name))return "";
+  return imagePath(editing.value.kind,name);
+});
+const diffText=computed(()=>{
+  if(!editing.value?.id)return "";
+  const ch=state.value.changes[editing.value.kind][editing.value.id];
+  if(!ch)return "";
+  const before=ch.original||{},after=ch.value||{};
+  const diff=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>!same(before[k],after[k])).map(k=>k+": "+JSON.stringify(before[k]??"—")+" → "+JSON.stringify(after[k]??"—"));
+  if(ch.conflict)diff.push("현재 GitHub 원본: "+JSON.stringify(state.value.base[editing.value.kind][editing.value.id]??null,null,2));
+  return diff.join("\n");
+});
+function openEditor(row){
+  if(busy.value||!storageOK.value||!state.value.ready)return;
+  const item=row?copy(row.item):{};
+  editing.value={kind:active.value,id:row?.id||null,item,status:row?.status||"clean"};
+  form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";
+}
+function closeEditor(){editing.value=null;editorError.value=""}
+async function applyEditor(next){
+  busy.value=true;editorError.value="";
+  try{await saveState(next);notice("변경사항 임시 저장 완료");closeEditor()}
+  catch(e){editorError.value="임시 저장 실패: "+e.message}
+  finally{busy.value=false}
+}
+async function saveEditor(){
+  if(!editing.value||busy.value)return;
+  const {kind,id,item:before}=editing.value,item=copy(before);
+  try{
+    for(const [key,,type] of schemas[kind]){
+      const value=String(form.value[key]??"").trim();
+      if(key==="imageFileName"){
+        if(/[\\/]/.test(value))throw Error("이미지 파일명만 입력해 주세요.");
+        if(value&& !/\.png$/i.test(value)&&value!==fileName(before))throw Error("PNG 이미지 파일명을 입력해 주세요.");
+        if(value!==fileName(before)){
+          item.imageUrl=imagePath(kind,value);
+          if(kind==="works"||Object.hasOwn(before,"imageFileName"))item.imageFileName=value;
+        }else if(kind==="works"&&value&&!Object.hasOwn(before,"imageFileName"))item.imageFileName=value;
+        continue;
+      }
+      if(value===String(fieldValue(before,key,type)))continue;
+      if(type==="date"||type==="datetime-local")item[key]=value?new Date(value+(type==="date"?"T00:00:00":"")+"+09:00").toISOString():null;
+      else item[key]=value;
+    }
+    if(!String(item.title||"").trim())throw Error("자료명을 입력해 주세요.");
+    if(kind==="exhibitions"&&(!item.startDate||(item.endDate&&Date.parse(item.endDate)<Date.parse(item.startDate))))throw Error("전시 기간을 확인해 주세요.");
+    if(kind==="lectures"&&!item.dateTime)throw Error("특강 일시를 입력해 주세요.");
+    item.id=id||crypto.randomUUID();
+    if(!id){item.deleted=false;item.createdAt=new Date().toISOString()}
+    if(!same(item,before))item.updatedAt=new Date().toISOString();
+    await applyEditor(editRecord(state.value,kind,item.id,item));
+  }catch(e){editorError.value=e.message}
+}
+async function deleteEditor(){
+  if(!editing.value||busy.value)return;
+  if(!window.confirm("이 자료를 삭제 예정으로 표시할까요?"))return;
+  await applyEditor(editRecord(state.value,editing.value.kind,editing.value.id,null));
+}
+async function revertEditor(){
+  if(!editing.value||busy.value)return;
+  await applyEditor(revertRecord(state.value,editing.value.kind,editing.value.id));
+}
+async function download(){
+  if(!canExport.value||busy.value)return;
+  busy.value=true;
+  try{
+    await refreshOriginal();
+    if(hasConflicts(state.value))throw Error("GitHub 원본과 충돌하는 자료를 먼저 해결해 주세요.");
+    const files=exportFiles(state.value),names=Object.keys(files);
+    if(!names.length){notice("모든 변경사항이 GitHub에 반영되었습니다.");return}
+    const url=URL.createObjectURL(zipFiles(files)),a=document.createElement("a");
+    a.href=url;a.download="youngsungallery-data.zip";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    notice("내보내기 완료: "+names.join(", ")+" · 변경 상태 유지");
+  }catch(e){notice("내보내기 중단: "+e.message,true)}
+  finally{busy.value=false}
+}
+function handleLogout(){logoutAdmin();router.replace("/")}
 </script>
 
 <style scoped>
-.admin {
-  display: flex;
-  flex-direction: column;
-  gap: 40px;
-}
-
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-}
-
-.head-left {
-  min-width: 0;
-}
-
-.page-title {
-  font-size: 22px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.page-desc {
-  font-size: 13px;
-  color: #666;
-}
-
-.logout-btn {
-  flex-shrink: 0;
-  padding: 8px 14px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 8px;
-  background: #fff;
-  color: #555;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.logout-btn:hover {
-  background: #f5f5f5;
-  color: #111;
-}
-
-.admin-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 24px;
-}
-
-/* 카드 = 링크 */
-.admin-card {
-  display: block;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  padding: 20px;
-  border-radius: 4px;
-  text-decoration: none;
-  color: inherit;
-  transition: transform 0.12s ease, border-color 0.12s ease,
-    box-shadow 0.12s ease;
-}
-
-.admin-card:hover {
-  border-color: rgba(0, 0, 0, 0.14);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
-  transform: translateY(-1px);
-}
-
-.admin-card-disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.card-title {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-
-.card-desc {
-  font-size: 13px;
-  color: #777;
-}
-
-@media (max-width: 780px) {
-  .page-head {
-    flex-direction: column;
-  }
-
-}
+.manager,.ys-editor{color:#202221;font:14px/1.5 system-ui,sans-serif}
+.manager *,.ys-editor *{box-sizing:border-box}
+.top,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:25px;margin:0}h2{font-size:17px;margin:0}p{margin:6px 0}
+.muted{color:#747474;font-size:12px;overflow-wrap:anywhere}
+.actions,.filters{display:flex;gap:8px;flex-wrap:wrap}
+button,input,select{font:inherit}
+button{background:white;border:1px solid #d5d5d3;border-radius:7px;padding:9px 14px;cursor:pointer;color:#222}
+button:hover:not(:disabled){background:#eceeec}button:disabled{opacity:.45;cursor:default}
+button.primary{background:#25362e;color:#fff;border-color:#25362e}button.primary:hover:not(:disabled){background:#354a3f}
+button.danger{color:#a73333}
+.notice{margin:18px 0;padding:11px 14px;border:1px solid #ddd;background:white;border-radius:8px;white-space:pre-wrap}
+.notice.error{color:#a33333;border-color:#e5b9b9}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.tab{text-align:left;min-width:0;padding:16px;background:#fff;border-radius:9px;display:block}
+.tab.active{border:2px solid #314a3a;padding:15px;background:#eff3ef}
+.tab strong{font-size:15px;display:block}.tab .count{font-size:25px;font-weight:600;display:block;margin:7px 0}
+.panel{background:#fff;border:1px solid #dededb;border-radius:10px;overflow:hidden}
+.toolbar{padding:16px;border-bottom:1px solid #e3e3e1}
+.filters input{width:220px;max-width:100%}
+input,select{border:1px solid #d5d5d3;border-radius:6px;padding:9px;background:white;color:#222;min-width:0}
+.tablewrap{overflow-x:auto}table{width:100%;min-width:570px;border-collapse:collapse;text-align:left}
+th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th{font-size:12px;color:#666;background:#fafafa;font-weight:500}td:first-child{width:78px}td:last-child{white-space:nowrap;width:140px}
+.thumb{width:48px;height:62px;object-fit:contain;background:#f1f1f0;border-radius:4px;display:block}
+.status{font-size:12px;font-weight:600}.new{color:#247745}.modified{color:#9b641a}.deleted,.conflict{color:#b33838}.clean{color:#777}
+.empty{padding:36px;text-align:center;color:#777}.pager{padding:12px;display:flex;justify-content:center;align-items:center;gap:12px}
+.ys-editor-overlay{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:14px;z-index:100}
+.ys-editor{width:min(720px,100%);max-height:92vh;overflow:auto;background:white;border-radius:12px;padding:23px}
+.formgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:18px 0}
+.formgrid label{display:flex;flex-direction:column;gap:5px;font-size:13px}.image-preview{grid-column:1/-1}.image-preview img{display:block;max-width:100%;max-height:240px;object-fit:contain}
+.diff{background:#f7f7f6;border-radius:7px;padding:12px;max-height:180px;overflow:auto;white-space:pre-wrap;font-size:12px;overflow-wrap:anywhere}
+.editor-actions{justify-content:flex-end;margin-top:18px}.bottom{margin:14px 0}
+@media(max-width:650px){.tabs{gap:5px}.tab{padding:10px}.tab.active{padding:9px}.tab strong{font-size:13px}.tab .muted{font-size:10px}.tab .count{font-size:20px}.toolbar{padding:10px}th,td{padding:8px}.formgrid{grid-template-columns:1fr}.top .actions{width:100%}.top .actions button{flex:1}.filters input{width:100%}}
 </style>
