@@ -10,6 +10,15 @@
     </header>
     <p class="notice" :class="{error: isError}" role="status">{{ message }}</p>
     <p class="muted" role="status">Cloudflare API · {{apiStatus}} <button @click="checkApi">재확인</button></p>
+    <section class="panel" aria-label="클라우드 데이터베이스">
+      <div class="toolbar"><h2>D1 데이터베이스</h2><div class="actions">
+        <button :disabled="dbBusy" @click="refreshDb">상태 확인</button>
+        <button class="primary" :disabled="dbBusy||!dbStatus||dbStatus.initialized" @click="importDb">GitHub 최초 자료 이전</button>
+      </div></div>
+      <p v-if="dbStatus">{{dbStatus.initialized?'초기화 완료':'초기화 대기'}} · 전시 {{dbStatus.counts.exhibitions}}건 / 특강 {{dbStatus.counts.lectures}}건 / 작품 {{dbStatus.counts.works}}건 · 미반영 변경 {{dbStatus.pendingChanges}}건</p>
+      <p v-if="dbMessage" role="status">{{dbMessage}}</p>
+      <p class="muted">최초 이전은 GitHub 원본을 변경하지 않습니다. 기존 편집 기능은 아직 PC 임시 저장 방식입니다.</p>
+    </section>
     <div class="admin-shell">
       <aside class="sidebar" aria-label="관리 메뉴">
         <p class="nav-caption">운영 관리</p>
@@ -127,7 +136,35 @@ async function checkApi(){
     apiStatus.value=data.authenticated===true?"인증 완료":"인증 실패";
   }catch{apiStatus.value="API 연결 실패";}
 }
+const dbStatus=ref(null),dbBusy=ref(false),dbMessage=ref("");
+async function dbRequest(path,method="GET"){
+  const token=sessionStorage.getItem("youngsun.admin.google.idToken");
+  if(!token)throw Error("다시 로그인해 주세요.");
+  const response=await fetch("https://youngsungallery-api.evepoi.workers.dev"+path,{
+    method,headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store",redirect:"error"
+  });
+  if(!response.ok)throw Error("API HTTP "+response.status);
+  return response.json();
+}
+async function refreshDb(){
+  if(dbBusy.value)return;
+  dbBusy.value=true;dbMessage.value="";
+  try{dbStatus.value=await dbRequest("/api/status");}
+  catch(e){dbMessage.value=e.message;}
+  finally{dbBusy.value=false;}
+}
+async function importDb(){
+  if(dbBusy.value||!dbStatus.value||dbStatus.value.initialized)return;
+  dbBusy.value=true;dbMessage.value="";
+  try{
+    const result=await dbRequest("/api/import","POST");
+    dbStatus.value=await dbRequest("/api/status");
+    dbMessage.value=result.imported?"최초 자료 이전 완료":"이미 초기화되었습니다.";
+  }catch(e){dbMessage.value=e.message;}
+  finally{dbBusy.value=false;}
+}
 onMounted(checkApi);
+onMounted(refreshDb);
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
 function recentSchedule(k){return rowsFor(state.value,k).filter(r=>r.status!=="deleted").sort((a,b)=>String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||""))).slice(0,4)}
