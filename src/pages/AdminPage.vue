@@ -5,6 +5,7 @@
         <p class="nav-caption">운영 관리</p>
         <button :class="{selected:view==='dashboard'}" :disabled="!!editing" @click="view='dashboard'">대시보드</button>
         <button v-for="k in kinds" :key="k" :class="{selected:view==='records'&&active===k}" :disabled="busy||!!editing" @click="selectKind(k)">{{labels[k]}} 관리</button>
+        <button :class="{selected:view==='online'}" :disabled="!!editing" @click="view='online'">온라인 전시</button>
         <p class="nav-caption">데이터 관리</p>
         <button :class="{selected:view==='images'}" :disabled="!!editing" @click="view='images'">이미지 DB</button>
         <button :class="{selected:view==='데이터 관리'}" :disabled="!!editing" @click="view='데이터 관리'">데이터 관리</button>
@@ -43,6 +44,7 @@
           </section>
           <section class="panel dashboard-panel"><h2>이미지 DB 자료실</h2><p class="muted">GitHub IMG_DB · 이미지 검색 및 조회</p><button @click="view='images'">자료실 열기</button></section>
         </section>
+        <OnlineExhibitionForm v-else-if="view==='online'" :works="onlineWorks"/>
         <section v-else-if="view==='images'||view==='데이터 관리'" class="panel dashboard-panel">
           <div class="toolbar image-toolbar"><h2>{{view==='images'?'이미지 DB 자료실':'이미지 관리'}}</h2><button :disabled="imageBusy" @click="loadImages">{{imageBusy?'불러오는 중':'목록 새로고침'}}</button></div>
           
@@ -142,6 +144,7 @@
 
 <script setup>
 import {computed,ref,onMounted,onBeforeUnmount,watch} from "vue";
+import OnlineExhibitionForm from "@/components/OnlineExhibitionForm.vue";
 import {useRoute,useRouter} from "vue-router";
 import {logoutAdmin} from "@/lib/googleAuth";
 import {kinds,labels,initial,copy,same,fetchOriginal,reconcile,rowsFor,statsFor,editRecord,revertRecord,hasChanges,hasConflicts,exportFiles,zipFiles,restore,persist,fileName,imagePath,imageOf,kstDate} from "@/lib/adminData";
@@ -191,6 +194,7 @@ onMounted(checkApi);
 onMounted(refreshDb);
 const cloudMode=ref(false),localDrafts=ref(false),versions=ref(new Map());
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
+const onlineWorks=computed(()=>rowsFor(state.value,"works").filter(r=>r.status!=="deleted"&&String(r.item.title||"").trim()).map(r=>({id:r.id,title:r.item.title,artist:r.item.artist,medium:r.item.medium,year:r.item.year,image:imageOf("works",r.item)})));
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
 const imageCategories={exh:"포스터",spc:"특강",art:"작품"};
 function imageKind(path){return path.split("/")[1]==="art"?"art":/^spc_/i.test(path.split("/").pop())?"spc":"exh"}
