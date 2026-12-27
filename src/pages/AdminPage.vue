@@ -44,7 +44,7 @@
           </section>
           <section class="panel dashboard-panel"><h2>이미지 DB 자료실</h2><p class="muted">GitHub IMG_DB · 이미지 검색 및 조회</p><button @click="view='images'">자료실 열기</button></section>
         </section>
-        <OnlineExhibitionForm v-else-if="view==='online'" :works="onlineWorks"/>
+        <section v-else-if="view==='online'"><OnlineRecommendations :works="onlineWorks"/><OnlineExhibitionForm :works="onlineWorks" :exhibitions="onlineExhibitions"/></section>
         <section v-else-if="view==='images'||view==='데이터 관리'" class="panel dashboard-panel">
           <div class="toolbar image-toolbar"><h2>{{view==='images'?'이미지 DB 자료실':'이미지 관리'}}</h2><button :disabled="imageBusy" @click="loadImages">{{imageBusy?'불러오는 중':'목록 새로고침'}}</button></div>
           
@@ -144,6 +144,7 @@
 
 <script setup>
 import {computed,ref,onMounted,onBeforeUnmount,watch} from "vue";
+import OnlineRecommendations from "@/components/OnlineRecommendations.vue";
 import OnlineExhibitionForm from "@/components/OnlineExhibitionForm.vue";
 import {useRoute,useRouter} from "vue-router";
 import {logoutAdmin} from "@/lib/googleAuth";
@@ -194,6 +195,7 @@ onMounted(checkApi);
 onMounted(refreshDb);
 const cloudMode=ref(false),localDrafts=ref(false),versions=ref(new Map());
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
+const onlineExhibitions=computed(()=>rowsFor(state.value,"exhibitions").filter(r=>r.status!=="deleted").map(r=>({id:r.id,title:r.item.title,image:imageOf("exhibitions",r.item)})));
 const onlineWorks=computed(()=>rowsFor(state.value,"works").filter(r=>r.status!=="deleted"&&String(r.item.title||"").trim()).map(r=>({id:r.id,title:r.item.title,artist:r.item.artist,medium:r.item.medium,year:r.item.year,image:imageOf("works",r.item)})));
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
 const imageCategories={exh:"포스터",spc:"특강",art:"작품"};
