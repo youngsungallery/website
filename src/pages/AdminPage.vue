@@ -1,5 +1,16 @@
 <template>
   <section class="manager">
+    <div class="admin-shell">
+      <aside class="sidebar" aria-label="관리 메뉴">
+        <p class="nav-caption">운영 관리</p>
+        <button :class="{selected:view==='dashboard'}" :disabled="!!editing" @click="view='dashboard'">대시보드</button>
+        <button v-for="k in kinds" :key="k" :class="{selected:view==='records'&&active===k}" :disabled="busy||!!editing" @click="selectKind(k)">{{labels[k]}} 관리</button>
+        <button v-for="name in ['작가 관리','문의 관리']" :key="name" :class="{selected:view===name}" :disabled="!!editing" @click="view=name">{{name}}</button>
+        <p class="nav-caption">데이터 관리</p>
+        <button :class="{selected:view==='images'}" :disabled="!!editing" @click="view='images'">이미지 DB</button>
+        <button :class="{selected:view==='데이터 관리'}" :disabled="!!editing" @click="view='데이터 관리'">데이터 관리</button>
+        <p class="nav-caption">시스템</p>
+        <button :class="{selected:view==='환경 설정'}" :disabled="!!editing" @click="view='환경 설정'">환경 설정</button>
     <section class="status-bar" aria-label="운영 상태">
       <div class="status-info">
         <div class="status-items">
@@ -15,17 +26,6 @@
         <button v-if="!cloudMode" :disabled="busy||!!editing||!canExport" @click="download">ZIP 내보내기</button>
       </div>
     </section>
-    <div class="admin-shell">
-      <aside class="sidebar" aria-label="관리 메뉴">
-        <p class="nav-caption">운영 관리</p>
-        <button :class="{selected:view==='dashboard'}" :disabled="!!editing" @click="view='dashboard'">대시보드</button>
-        <button v-for="k in kinds" :key="k" :class="{selected:view==='records'&&active===k}" :disabled="busy||!!editing" @click="selectKind(k)">{{labels[k]}} 관리</button>
-        <button v-for="name in ['작가 관리','문의 관리']" :key="name" :class="{selected:view===name}" :disabled="!!editing" @click="view=name">{{name}}</button>
-        <p class="nav-caption">데이터 관리</p>
-        <button :class="{selected:view==='images'}" :disabled="!!editing" @click="view='images'">이미지 DB</button>
-        <button :class="{selected:view==='데이터 관리'}" :disabled="!!editing" @click="view='데이터 관리'">데이터 관리</button>
-        <p class="nav-caption">시스템</p>
-        <button :class="{selected:view==='환경 설정'}" :disabled="!!editing" @click="view='환경 설정'">환경 설정</button>
       </aside>
       <main class="workspace">
         <section v-if="view==='dashboard'" class="dashboard">
@@ -402,4 +402,11 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 
 .status-bar{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid #e4e6df;border-radius:10px;padding:12px 16px;margin:0 0 20px}
 .status-info{min-width:0;flex:1}.status-items{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:12px;color:#42564a}.health{display:inline-flex;align-items:center;gap:6px}.health i{width:7px;height:7px;border-radius:50%;background:#b78c47}.health i.ok{background:#47825b}.pending{font-variant-numeric:tabular-nums;color:#66736a;border-left:1px solid #e4e6df;padding-left:14px}.pending.waiting{color:#9b641a}.status-message{margin:5px 0 0;color:#748078;font-size:11px;overflow-wrap:anywhere}.status-message.error{color:#a33333}.status-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.status-actions button{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:8px 12px;white-space:nowrap}.manager{padding-top:4px}
+
+.sidebar .status-bar{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:18px 0 0;padding:12px 8px 4px;background:transparent;border:0;border-top:1px solid #50665a;border-radius:0}
+.sidebar .status-items{display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:#dce5df;font-size:11px}
+.sidebar .pending{border:0;padding:0;color:#dce5df}.sidebar .pending.waiting{color:#f3ce8e}
+.sidebar .status-message{color:#b6c8bc;font-size:10px;line-height:1.6;margin-top:10px}.sidebar .status-message.error{color:#ffc4bd}
+.sidebar .status-actions{display:grid;gap:5px}.sidebar .status-actions button{justify-content:center;border:1px solid #60776a;color:#e4eee7;background:transparent;padding:7px 5px;font-size:11px}.sidebar .status-actions button.primary{background:#e8eee5;color:#263b32;border-color:#e8eee5}.sidebar .status-actions button.primary:hover:not(:disabled){background:#fff;color:#263b32}
+.sidebar{max-height:calc(100vh - 100px);overflow-y:auto}
 </style>
