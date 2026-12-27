@@ -92,10 +92,12 @@
           <button class="primary" :disabled="!state.ready||busy||!storageOK" @click="openEditor()">+ 신규 등록</button>
         </div>
       </div>
-      <div class="tablewrap">
+      <div class="tablewrap" :class="{'works-table':active==='works'}">
         <table>
-          <thead><tr><th>이미지</th><th>자료명</th><th>일정 / 정보</th><th>상태</th><th>관리</th></tr></thead>
-          <tbody>
+          <thead v-if="active==='works'"><tr><th>이미지</th><th>코드</th><th>작품명</th><th>작가</th><th>기법</th><th>크기</th><th>크기 (추가)</th><th>제작년도</th><th>구입가</th><th>판매가</th><th>소장자</th><th>세트</th><th>입고일</th><th>관리</th></tr></thead>
+<tbody v-if="active==='works'"><tr v-for="row in visibleRows" :key="row.id"><td><img v-if="imageOf(active,row.item)" class="thumb" :src="imageOf(active,row.item)" alt="" loading="lazy" referrerpolicy="no-referrer"/></td><td>{{row.item.code??''}}</td><td>{{row.item.title??''}}</td><td>{{row.item.artist??''}}</td><td>{{row.item.medium??''}}</td><td>{{row.item.size??''}}</td><td>{{row.item.sizeExtra??''}}</td><td>{{row.item.year??''}}</td><td class="work-price">{{typeof row.item.purchasePrice==='number'?row.item.purchasePrice.toLocaleString('ko-KR'):(row.item.purchasePrice??'')}}</td><td class="work-price">{{typeof row.item.salePrice==='number'?row.item.salePrice.toLocaleString('ko-KR'):(row.item.salePrice??'')}}</td><td>{{row.item.owner??''}}</td><td>{{row.item.set??''}}</td><td>{{row.item.receivedDate??''}}</td><td><button :disabled="busy||!storageOK" @click="openEditor(row)">보기 / 수정</button></td></tr><tr v-if="!visibleRows.length"><td colspan="14" class="empty">표시할 자료가 없습니다.</td></tr></tbody>
+<thead v-if="active!=='works'"><tr><th>이미지</th><th>자료명</th><th>일정 / 정보</th><th>상태</th><th>관리</th></tr></thead>
+          <tbody v-if="active!=='works'">
             <tr v-for="row in visibleRows" :key="row.id">
               <td><img v-if="imageOf(active,row.item)" class="thumb" :src="imageOf(active,row.item)" alt="" loading="lazy" referrerpolicy="no-referrer"/><span v-else class="muted">—</span></td>
               <td><strong>{{row.item.title||'(제목 없음)'}}</strong><br/><span class="muted">{{row.item.artistName||row.item.instructor||row.item.artist||fileName(row.item)}}</span></td>
@@ -291,7 +293,7 @@ const statuses={clean:"등록 완료",new:"신규",modified:"수정",deleted:"�
 const schemas={
   exhibitions:[["title","전시명"],["artistName","작가"],["cardName","전시 구분"],["startDate","시작일","date"],["endDate","종료일","date"],["imageFileName","포스터 선택"]],
   lectures:[["title","특강명"],["instructor","강사"],["dateTime","특강 일시","datetime-local"],["exhibitionId","연결 전시","exhibition"],["imageFileName","포스터 선택"]],
-  works:[["title","작품명"],["artist","작가"],["imageFileName","작품 이미지 파일명"],["year","제작 연도"],["medium","재료"],["size","규격"]],
+  works:[["code","코드"],["title","작품명"],["artist","작가"],["medium","기법"],["size","크기"],["sizeExtra","크기 (추가)"],["year","제작년도"],["purchasePrice","구입가"],["salePrice","판매가"],["owner","소장자"],["set","세트"],["receivedDate","입고일"],["imageFileName","작품 이미지 파일명"]],
 };
 const counts=computed(()=>Object.fromEntries(kinds.map(k=>[k,statsFor(state.value,k)])));
 const canExport=computed(()=>state.value.ready&&storageOK.value&&hasChanges(state.value)&&!hasConflicts(state.value));
@@ -550,4 +552,5 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .image-category-menu{display:flex;gap:8px;align-items:center}.image-category-menu button{min-width:80px;padding:9px 16px;border:1px solid #dce2d9;background:#fff;color:#263b32;border-radius:6px;font-weight:600}.image-category-menu button.selected{background:#263b32;color:#fff;border-color:#263b32}
 .poster-picker{display:flex;flex-direction:column;gap:8px}.poster-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:280px;overflow:auto}.poster-options button{min-width:0;padding:5px;border:1px solid #ddd;background:white;border-radius:5px}.poster-options button.selected{border:2px solid #263b32;background:#e4eee5}.poster-options img{width:100%;height:100px;object-fit:contain}.poster-options small{display:block;overflow-wrap:anywhere;font-size:10px}
 .formgrid .poster-field{grid-column:1/-1;min-width:0}.poster-field .poster-options{grid-template-columns:repeat(auto-fill,minmax(105px,1fr));width:100%;max-height:320px}.poster-field .poster-picker{width:100%}
+.works-table{overflow-x:auto}.works-table table{min-width:1450px;border-collapse:collapse}.works-table th,.works-table td{border:1px solid #dedfd9;padding:8px 10px;font-size:12px;white-space:nowrap}.works-table th{background:#eef0eb}.works-table td:nth-child(3),.works-table td:nth-child(5){white-space:normal;min-width:150px;max-width:260px}.works-table .work-price{text-align:right;font-variant-numeric:tabular-nums}.works-table .thumb{width:48px;height:48px;object-fit:contain}.works-table tbody tr:nth-child(even){background:#f8f9f6}
 </style>
