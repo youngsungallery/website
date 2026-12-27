@@ -46,25 +46,25 @@
           </section>
           <section class="panel dashboard-panel"><h2>이미지 DB 자료실</h2><p class="muted">GitHub IMG_DB · 이미지 검색 및 조회</p><button @click="view='images'">자료실 열기</button></section>
         </section>
-        <section v-else-if="view==='images'" class="panel dashboard-panel">
-          <div class="toolbar image-toolbar"><h2>이미지 DB 자료실</h2><button :disabled="imageBusy" @click="loadImages">{{imageBusy?'불러오는 중':'목록 새로고침'}}</button></div>
-          <form class="image-upload" @submit.prevent="uploadImage">
+        <section v-else-if="view==='images'||view==='데이터 관리'" class="panel dashboard-panel">
+          <div class="toolbar image-toolbar"><h2>{{view==='images'?'이미지 DB 자료실':'이미지 관리'}}</h2><button :disabled="imageBusy" @click="loadImages">{{imageBusy?'불러오는 중':'목록 새로고침'}}</button></div>
+          
+          <template v-if="view==='데이터 관리'"><form class="image-upload" @submit.prevent="uploadImage">
             <div class="upload-preview"><img v-if="uploadPreview" :src="uploadPreview" alt="등록할 이미지 미리보기" @load="previewLoaded" @error="previewSize=''"/><span v-else>이미지 미리보기</span></div><div class="upload-fields"><strong>이미지 등록</strong><p class="muted">등록 즉시 IMG_DB에 커밋 · 최대 8MB</p>
             <select v-model="uploadCategory" :disabled="uploadBusy" aria-label="등록 분류" @change="resetUpload"><option value="art">작품 이미지</option><option value="exh_main">일반 전시 포스터</option><option value="spc">특강 포스터</option></select><label v-if="uploadCategory!=='art'">{{uploadCategory==="spc"?"특강 날짜":"전시 시작일"}} <input type="date" v-model="uploadDate" required :disabled="uploadBusy"/></label>
             <input ref="uploadInput" type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy" @change="selectUpload" aria-label="등록할 이미지"/>
             <div v-if="uploadFile" class="preview-meta"><strong>{{uploadFile.name}}</strong><small>{{(uploadFile.size/1024/1024).toFixed(2)}} MB <template v-if="previewSize"> · {{previewSize}}</template></small></div><button class="primary" type="submit" :disabled="uploadBusy||imageBusy||!uploadFile">{{uploadBusy?'등록 및 커밋 중…':'이미지 등록'}}</button>
             <p class="muted upload-hint">{{uploadCategory==='art'?'YS 다음 번호 자동 부여':uploadDate?uploadCategory+'_'+uploadDate.replace(/-/g,'_')+'.png':'날짜를 선택해 주세요'}}</p>
             <p v-if="uploadMessage" :class="{'upload-error':uploadError}" class="upload-hint" role="status">{{uploadMessage}}</p>
-          </div></form>
-          <p class="muted">GitHub IMG_DB · 영선갤러리 이미지 {{imageLoaded?imageRows.length+'건':''}}</p>
+          </div></form></template><p class="muted">GitHub IMG_DB · 영선갤러리 이미지 {{imageLoaded?imageRows.length+'건':''}}</p>
           <div class="filters image-filters"><select v-model="imageCategory" aria-label="이미지 분류"><option value="all">전체 이미지</option><option v-for="(label,key) in imageCategories" :key="key" :value="key">{{label}}</option></select><input v-model="imageQuery" type="search" placeholder="파일명 또는 폴더 검색" aria-label="이미지 검색"/></div>
           <p v-if="imageError" class="notice error" role="alert">{{imageError}}</p>
           <p v-if="imageBusy" class="muted">이미지 목록을 불러오는 중…</p>
-          <div class="image-grid"><article v-for="img in imageVisible" :key="img.path" class="image-card"><a :href="img.url" target="_blank" rel="noopener noreferrer"><img :src="img.url" :alt="img.name" loading="lazy" referrerpolicy="no-referrer"/></a><small>{{imageCategories[img.category]}}</small><strong :title="img.path">{{img.name}}</strong><button @click="copyImage(img)">파일명 복사</button><div v-if="img.path.split('/').length===3&&img.name.endsWith('.png')" class="image-actions"><label class="image-replace">교체<input type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy||imageBusy" @change="replaceImage(img,$event)"/></label><button :disabled="uploadBusy||imageBusy" @click="deleteImage(img)">삭제</button></div></article></div>
+          <div class="image-grid"><article v-for="img in imageVisible" :key="img.path" class="image-card"><a :href="img.url" target="_blank" rel="noopener noreferrer"><img :src="img.url" :alt="img.name" loading="lazy" referrerpolicy="no-referrer"/></a><small>{{imageCategories[img.category]}}</small><strong :title="img.path">{{img.name}}</strong><button @click="copyImage(img)">파일명 복사</button><div v-if="view==='데이터 관리'&&img.path.split('/').length===3&&img.name.endsWith('.png')" class="image-actions"><label class="image-replace">교체<input type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy||imageBusy" @change="replaceImage(img,$event)"/></label><button :disabled="uploadBusy||imageBusy" @click="deleteImage(img)">삭제</button></div></article></div>
           <p v-if="imageLoaded&&!imageFiltered.length" class="empty">검색 결과가 없습니다.</p>
           <p v-if="imageCopyMessage" class="muted" role="status">{{imageCopyMessage}}</p>
           <div v-if="imageLoaded" class="pager"><button :disabled="imagePage<=1" @click="imagePage--">이전</button><span>{{imagePage}} / {{imagePages}} · {{imageFiltered.length}}건</span><button :disabled="imagePage>=imagePages" @click="imagePage++">다음</button></div>
-        </section>
+        <template v-if="view==='데이터 관리'"><details class="system-panel"><summary>데이터베이스 및 동기화 관리</summary><p class="muted">Cloudflare API · {{apiStatus}} <button @click="checkApi">재확인</button></p><div class="actions"><button :disabled="dbBusy" @click="refreshDb">상태 확인</button><button :disabled="dbBusy||!dbStatus||dbStatus.initialized" @click="importDb">GitHub 최초 자료 이전</button><button :disabled="busy||!!editing" @click="reload">최신 자료 불러오기</button><button :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button></div><p v-if="dbStatus">전시 {{dbStatus.counts.exhibitions}}건 / 특강 {{dbStatus.counts.lectures}}건 / 작품 {{dbStatus.counts.works}}건 · 미반영 변경 {{dbStatus.pendingChanges}}건</p><p v-if="dbMessage" role="status">{{dbMessage}}</p></details></template></section>
         <section v-else-if="view!=='records'" class="panel dashboard-panel">
           <h2>{{view==='images'?'이미지 DB 자료실':view}}</h2>
           <template v-if="view==='데이터 관리'">    <p class="muted" role="status">Cloudflare API · {{apiStatus}} <button @click="checkApi">재확인</button></p>
@@ -244,7 +244,7 @@ const imagePages=computed(()=>Math.max(1,Math.ceil(imageFiltered.value.length/24
 const imageVisible=computed(()=>imageFiltered.value.slice((imagePage.value-1)*24,imagePage.value*24));
 watch([imageQuery,imageCategory],()=>{imagePage.value=1});
 watch(imagePages,n=>{imagePage.value=Math.min(n,imagePage.value)});
-watch(view,v=>{if(v==="images"&&!imageLoaded.value)loadImages()});
+watch(view,v=>{if((v==="images"||v==="데이터 관리")&&!imageLoaded.value)loadImages()});
 async function loadImages(){
   if(imageBusy.value)return;
   imageBusy.value=true;imageError.value="";
