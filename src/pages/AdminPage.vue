@@ -1,24 +1,15 @@
 <template>
   <section class="manager">
     <header class="top">
-      <div><h1>YOUNGSUN GALLERY</h1><p class="muted">영선갤러리 관리자</p></div>
+      <div class="brand"><span class="brand-mark">YG</span><div><h1>YOUNGSUN GALLERY</h1><p class="muted">ADMIN STUDIO · 영선갤러리</p></div></div>
       <div class="actions">
         <button :disabled="busy||!!editing" @click="reload">{{cloudMode?"D1 최신 자료 불러오기":"최신 자료 불러오기"}}</button>
-        <button class="primary" :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button>
+        <button v-if="!cloudMode" class="primary" :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button>
         <button :disabled="busy" @click="handleLogout">로그아웃</button>
       </div>
     </header>
     <p class="notice" :class="{error: isError}" role="status">{{ message }}</p>
-    <p class="muted" role="status">Cloudflare API · {{apiStatus}} <button @click="checkApi">재확인</button></p>
-    <section class="panel" aria-label="클라우드 데이터베이스">
-      <div class="toolbar"><h2>D1 데이터베이스</h2><div class="actions">
-        <button :disabled="dbBusy" @click="refreshDb">상태 확인</button>
-        <button class="primary" :disabled="dbBusy||!dbStatus||dbStatus.initialized" @click="importDb">GitHub 최초 자료 이전</button>
-      </div></div>
-      <p v-if="dbStatus">{{dbStatus.initialized?'초기화 완료':'초기화 대기'}} · 전시 {{dbStatus.counts.exhibitions}}건 / 특강 {{dbStatus.counts.lectures}}건 / 작품 {{dbStatus.counts.works}}건 · 미반영 변경 {{dbStatus.pendingChanges}}건</p>
-      <p v-if="dbMessage" role="status">{{dbMessage}}</p>
-      <p class="muted">{{cloudMode?"D1 공동 저장 모드 · GitHub 자동 반영은 준비 중":localDrafts?"기존 PC 미반영 자료 보호 모드 · ZIP 내보내기 후 별도 이전 필요":"기존 PC 자료 확인 중"}}</p>
-    </section>
+    <div class="connection-strip"><span class="connection-dot" :class="{online:apiStatus==='인증 완료'}"></span><span>API {{apiStatus}}</span><span class="strip-separator"></span><span>{{dbStatus?.initialized?'D1 연결 완료':'D1 상태 확인'}}</span><span class="strip-separator"></span><span>미반영 {{dbStatus?.pendingChanges??'—'}}건</span><button :disabled="dbBusy" @click="refreshDb">상태 확인</button></div>
     <div class="admin-shell">
       <aside class="sidebar" aria-label="관리 메뉴">
         <p class="nav-caption">운영 관리</p>
@@ -33,11 +24,11 @@
       </aside>
       <main class="workspace">
         <section v-if="view==='dashboard'" class="dashboard">
-          <h2>대시보드</h2>
+          <div class="workspace-heading"><span class="eyebrow">OVERVIEW</span><h2>대시보드</h2><p class="muted">전시와 작품, 갤러리 운영 현황을 한눈에.</p></div>
           <div class="summary-grid">
             <button v-for="k in kinds" :key="k" class="summary-card" :disabled="busy" @click="selectKind(k)">
               <span>{{labels[k]}} 등록 자료</span><strong>{{state.ready?counts[k].registered:'—'}}</strong>
-              <small>신규 {{counts[k].new}} · 수정 {{counts[k].modified}} · 삭제 {{counts[k].deleted}} · 충돌 {{counts[k].conflict}}</small>
+              <small v-if="cloudMode">등록 자료 · D1</small><small v-else>신규 {{counts[k].new}} · 수정 {{counts[k].modified}} · 삭제 {{counts[k].deleted}} · 충돌 {{counts[k].conflict}}</small>
             </button>
             <button class="summary-card" @click="view='images'"><span>이미지 자료</span><strong>—</strong><small>연동 예정</small></button>
           </div>
@@ -52,7 +43,17 @@
         </section>
         <section v-else-if="view!=='records'" class="panel dashboard-panel">
           <h2>{{view==='images'?'이미지 DB 자료실':view}}</h2>
-          <template v-if="view==='데이터 관리'"><p class="muted">기존 원본 조회 및 변경 자료 ZIP 내보내기</p><div class="actions"><button :disabled="busy||!!editing" @click="reload">최신 자료 불러오기</button><button :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button></div></template>
+          <template v-if="view==='데이터 관리'">    <p class="muted" role="status">Cloudflare API · {{apiStatus}} <button @click="checkApi">재확인</button></p>
+    <section class="panel system-panel" aria-label="클라우드 데이터베이스">
+      <div class="toolbar"><h2>D1 데이터베이스</h2><div class="actions">
+        <button :disabled="dbBusy" @click="refreshDb">상태 확인</button>
+        <button class="primary" :disabled="dbBusy||!dbStatus||dbStatus.initialized" @click="importDb">GitHub 최초 자료 이전</button>
+      </div></div>
+      <p v-if="dbStatus">{{dbStatus.initialized?'초기화 완료':'초기화 대기'}} · 전시 {{dbStatus.counts.exhibitions}}건 / 특강 {{dbStatus.counts.lectures}}건 / 작품 {{dbStatus.counts.works}}건 · 미반영 변경 {{dbStatus.pendingChanges}}건</p>
+      <p v-if="dbMessage" role="status">{{dbMessage}}</p>
+      <p class="muted">{{cloudMode?"D1 공동 저장 모드 · 매일 자정 GitHub 자동 동기화":localDrafts?"기존 PC 미반영 자료 보호 모드 · ZIP 내보내기 후 별도 이전 필요":"기존 PC 자료 확인 중"}}</p>
+    </section>
+<p class="muted">원본 조회 및 변경 자료 관리</p><div class="actions"><button :disabled="busy||!!editing" @click="reload">최신 자료 불러오기</button><button :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button></div></template>
           <p v-else class="muted">{{view==='images'?'GitHub IMG_DB 목록 연동 준비 중입니다.':'추가 개발 예정입니다.'}}</p>
         </section>
     <section v-if="view==='records'" class="panel">
@@ -85,7 +86,7 @@
       <div class="pager"><button :disabled="page<=1" @click="page--">이전</button><span>{{page}} / {{pages}} · {{filtered.length}}건</span><button :disabled="page>=pages" @click="page++">다음</button></div>
     </section>
     <p v-if="!cloudMode" class="muted bottom">내보내기 ZIP을 풀어 GitHub의 public/data 폴더에 함께 업로드해 주세요. 전시·특강은 기존 exhibitions.json 형식을 유지합니다. 내보내기 후에도 변경 상태는 GitHub 반영을 확인할 때까지 유지됩니다.</p>
-    <p v-if="state.ready&&state.worksEnvelope===null" class="muted">작품 원본 파일 없음: 이미지 저장소에 있는 작품 파일명으로 신규 자료를 등록할 수 있습니다.</p>
+    <p v-if="view==='records'&&active==='works'&&state.ready&&state.worksEnvelope===null" class="muted">작품 원본 파일 없음: 이미지 저장소에 있는 작품 파일명으로 신규 자료를 등록할 수 있습니다.</p>
       </main>
     </div>
     <Teleport to="body">
@@ -370,4 +371,27 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .summary-card{text-align:left;display:grid;gap:8px;padding:18px}.summary-card strong{font-size:28px}.summary-card small{color:#747474}
 .dashboard-panel{padding:18px}.schedule-group h3{font-size:13px;color:#666}.schedule-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eee}.schedule-row span{color:#666;font-size:12px}
 @media(max-width:900px){.admin-shell{grid-template-columns:150px minmax(0,1fr);gap:10px}.workspace{padding:10px}}
+
+/* Gallery admin studio */
+.manager,.ys-editor{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;color:#26332e;font-size:14px}
+.manager{--ink:#263b32;--line:#e4e6df;--paper:#f7f7f2;background:var(--paper);padding:24px;border-radius:18px}
+.manager>.top{padding:4px 0 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:13px}.brand-mark{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:#263b32;color:#fff;font:22px Georgia,serif;letter-spacing:-2px}
+.brand h1{font-size:19px;letter-spacing:1.4px;font-weight:650}.brand p{margin:3px 0 0;letter-spacing:1px;font-size:10px}
+.manager button,.ys-editor button{border-radius:8px;transition:background .15s,border-color .15s;color:#26332e}
+.manager button:focus-visible,.ys-editor button:focus-visible,.manager input:focus-visible,.ys-editor input:focus-visible,.manager select:focus-visible,.ys-editor select:focus-visible{outline:2px solid #688b77;outline-offset:2px}
+.manager button.primary,.ys-editor button.primary{background:#263b32;color:white;border-color:#263b32}
+.manager>.notice{margin:12px 0 8px;padding:9px 12px;background:transparent;border:0;color:#66736a;font-size:12px}.manager>.notice.error{background:#fff0ee;color:#a33333}
+.connection-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:white;border:1px solid var(--line);border-radius:10px;margin-bottom:22px;font-size:12px;color:#53645a}
+.connection-strip button{margin-left:auto;padding:5px 10px;font-size:11px}.connection-dot{width:8px;height:8px;border-radius:50%;background:#b78c47}.connection-dot.online{background:#47825b}.strip-separator{width:1px;height:12px;background:var(--line)}
+.admin-shell{grid-template-columns:184px minmax(0,1fr);gap:24px}.sidebar{background:#263b32;border:0;border-radius:12px;padding:15px 10px;gap:4px;top:16px}
+.sidebar button{color:#dce5df;padding:11px 13px;font-size:13px}.sidebar button:hover:not(:disabled){background:#3c5247;color:white}.sidebar button.selected{background:#f0f2e9;color:#263b32;font-weight:700}.nav-caption{color:#a9bdb0;font-size:10px;letter-spacing:1px;margin:15px 12px 5px}
+.workspace{background:transparent;padding:0;border-radius:0}.dashboard{gap:20px}.workspace-heading h2{font-size:27px;letter-spacing:-1px;margin:4px 0}.eyebrow{font-size:10px;letter-spacing:2px;color:#77877a;font-weight:700}
+.summary-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.summary-card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:18px 15px;gap:10px;min-width:0}.summary-card span{font-size:12px;color:#59685e}.summary-card strong{font-size:34px;line-height:1.2;font-weight:550;letter-spacing:-1px;color:#263b32;font-variant-numeric:tabular-nums}.summary-card small{font-size:11px;overflow-wrap:anywhere}.summary-card:hover:not(:disabled){background:#f0f4ee;border-color:#9eafa1}
+.panel{border:1px solid var(--line);border-radius:12px;background:#fff}.dashboard-panel{padding:22px}.dashboard-panel h2,.toolbar h2{font-size:18px;letter-spacing:-.5px}.schedule-group{margin-top:18px}.schedule-group h3{color:#52665a;font-size:12px;border-bottom:1px solid var(--line);padding-bottom:9px}.schedule-row{padding:13px 0;align-items:center}.schedule-row strong{font-weight:550}.schedule-row span{white-space:nowrap}.system-panel{margin:16px 0;padding:0 14px 12px}.system-panel .toolbar{padding:14px 0}
+.toolbar{padding:20px}.filters{align-items:center}.filters input{width:190px}input,select{border-color:#dfe3dc;border-radius:8px;padding:10px 12px}.tablewrap th{background:#f6f7f3;color:#657269;font-weight:600}.tablewrap td{padding:13px 14px}.tablewrap tbody tr:hover{background:#fafbf8}.thumb{width:52px;height:68px;border-radius:6px}.status{display:inline-block;padding:4px 9px;border-radius:20px;background:#eef1eb;white-space:nowrap}.status.new{background:#e7f3e8}.status.modified{background:#fff1dc}.status.deleted,.status.conflict{background:#fce8e6}.pager{padding:16px;color:#69776e;font-size:12px}
+.ys-editor-overlay{background:#15251dcc;backdrop-filter:blur(3px)}.ys-editor{border-radius:16px;padding:28px;box-shadow:0 20px 80px #0003}.ys-editor .top{padding-bottom:15px;border-bottom:1px solid #e4e6df}.ys-editor h2{font-size:21px}.formgrid{gap:18px}.formgrid label{font-weight:550;color:#53645a}.editor-actions{padding-top:15px;border-top:1px solid #e4e6df}
+@media(max-width:1200px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.manager{padding:14px}.admin-shell{grid-template-columns:145px minmax(0,1fr);gap:14px}.sidebar{padding:10px 7px}.workspace{padding:0}.toolbar{padding:14px}.schedule-row{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.manager button,.ys-editor button{transition:none}}
 </style>
