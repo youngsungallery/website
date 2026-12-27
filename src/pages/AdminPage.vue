@@ -56,8 +56,8 @@
             <div v-if="uploadFile" class="preview-meta"><strong>{{uploadFile.name}}</strong><small>{{(uploadFile.size/1024/1024).toFixed(2)}} MB <template v-if="previewSize"> · {{previewSize}}</template></small></div><button class="primary" type="submit" :disabled="uploadBusy||imageBusy||!uploadFile">{{uploadBusy?'등록 및 커밋 중…':'이미지 등록'}}</button>
             <p class="muted upload-hint">{{uploadCategory==='art'?'YS 다음 번호 자동 부여':uploadDate?uploadCategory+'_'+uploadDate.replace(/-/g,'_')+'.png':'날짜를 선택해 주세요'}}</p>
             <p v-if="uploadMessage" :class="{'upload-error':uploadError}" class="upload-hint" role="status">{{uploadMessage}}</p>
-          </div></form></template><p class="muted">GitHub IMG_DB · 영선갤러리 이미지 {{imageLoaded?imageRows.length+'건':''}}</p>
-          <div class="filters image-filters"><select v-model="imageCategory" aria-label="이미지 분류"><option value="all">전체 이미지</option><option v-for="(label,key) in imageCategories" :key="key" :value="key">{{label}}</option></select><input v-model="imageQuery" type="search" placeholder="파일명 또는 폴더 검색" aria-label="이미지 검색"/></div>
+          </div></form></template><p class="muted">GitHub IMG_DB · 영선갤러리 이미지 {{imageLoaded?imageFiltered.length+'건':''}}</p>
+          <div class="filters image-filters"><select v-model="imageCategory" aria-label="이미지 분류"><option v-for="(label,key) in imageCategories" :key="key" :value="key">{{label}}</option></select><input v-model="imageQuery" type="search" placeholder="파일명 또는 폴더 검색" aria-label="이미지 검색"/></div>
           <p v-if="imageError" class="notice error" role="alert">{{imageError}}</p>
           <p v-if="imageBusy" class="muted">이미지 목록을 불러오는 중…</p>
           <div class="image-grid"><article v-for="img in imageVisible" :key="img.path" class="image-card"><a :href="img.url" target="_blank" rel="noopener noreferrer"><img :src="img.url" :alt="img.name" loading="lazy" referrerpolicy="no-referrer"/></a><small>{{imageCategories[img.category]}}</small><strong :title="img.path">{{img.name}}</strong><button v-if="view==='데이터 관리'" @click="copyImage(img)">파일명 복사</button><div v-if="view==='데이터 관리'&&img.path.split('/').length===3&&img.name.endsWith('.png')" class="image-actions"><label class="image-replace">교체<input type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy||imageBusy" @change="replaceImage(img,$event)"/></label><button :disabled="uploadBusy||imageBusy" @click="deleteImage(img)">삭제</button></div></article></div>
@@ -193,7 +193,8 @@ onMounted(refreshDb);
 const cloudMode=ref(false),localDrafts=ref(false),versions=ref(new Map());
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
-const imageCategories={art:"작품",exh:"전시 포스터"};
+const imageCategories={exh:"포스터",spc:"특강",art:"작품"};
+function imageKind(path){return path.split("/")[1]==="art"?"art":/^spc_/i.test(path.split("/").pop())?"spc":"exh"}
 const uploadDate=ref("");
 const uploadCategory=ref("art"),uploadInput=ref(null),uploadFile=ref(null),uploadBusy=ref(false),uploadMessage=ref(""),uploadError=ref(false);
 const uploadPreview=ref(""),previewSize=ref("");
@@ -228,7 +229,7 @@ async function uploadImage(){
     const result=await response.json();
     if(!response.ok||!result.success)throw Error(response.status===409?"중복 파일 또는 GitHub 등록 충돌입니다.":response.status===401?"로그인이 만료되었습니다. 다시 로그인해 주세요.":result.error||"이미지 등록 실패");
     resetUpload();
-    const savedName=result.path.split("/").pop(),savedCategory=category==="art"?"art":"exh";
+    const savedName=result.path.split("/").pop(),savedCategory=imageKind(result.path);
     uploadMessage.value=savedName+" 등록 완료 · 커밋 "+result.commitSha.slice(0,7);
     imageCategory.value=savedCategory;imageQuery.value=savedName;imagePage.value=1;
     await loadImages();
@@ -238,8 +239,8 @@ async function uploadImage(){
     }
   }catch(e){uploadError.value=true;uploadMessage.value=e.message||"등록 실패"}finally{uploadBusy.value=false}
 }
-const imageRows=ref([]),imageLoaded=ref(false),imageBusy=ref(false),imageError=ref(""),imageQuery=ref(""),imageCategory=ref("all"),imagePage=ref(1),imageCopyMessage=ref("");
-const imageFiltered=computed(()=>imageRows.value.filter(x=>(imageCategory.value==="all"||x.category===imageCategory.value)&&x.path.toLowerCase().includes(imageQuery.value.trim().toLowerCase())));
+const imageRows=ref([]),imageLoaded=ref(false),imageBusy=ref(false),imageError=ref(""),imageQuery=ref(""),imageCategory=ref("exh"),imagePage=ref(1),imageCopyMessage=ref("");
+const imageFiltered=computed(()=>imageRows.value.filter(x=>x.category===imageCategory.value&&x.path.toLowerCase().includes(imageQuery.value.trim().toLowerCase())));
 const imagePerPage=30;
 const imagePages=computed(()=>Math.max(1,Math.ceil(imageFiltered.value.length/imagePerPage)));
 const imageVisible=computed(()=>imageFiltered.value.slice((imagePage.value-1)*imagePerPage,imagePage.value*imagePerPage));
@@ -254,7 +255,7 @@ async function loadImages(){
     if(!res.ok)throw Error("GitHub 이미지 목록 조회 실패 ("+res.status+")");
     const data=await res.json();
     if(data.truncated||!Array.isArray(data.tree))throw Error("이미지 목록이 불완전합니다.");
-    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&Object.hasOwn(imageCategories,x.path.split("/")[1])&&(x.path.split("/")[1]!=="art"||/^youngsungallery\/art\/YS[0-9]+\.png$/.test(x.path))&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,sha:x.sha,name:x.path.split("/").pop(),category:x.path.split("/")[1],url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>b.path.localeCompare(a.path,"ko",{numeric:true}));
+    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&["art","exh"].includes(x.path.split("/")[1])&&(x.path.split("/")[1]!=="art"||/^youngsungallery\/art\/YS[0-9]+\.png$/.test(x.path))&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,sha:x.sha,name:x.path.split("/").pop(),category:imageKind(x.path),url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>b.path.localeCompare(a.path,"ko",{numeric:true}));
     imageLoaded.value=true;
   }catch(e){imageError.value=e.message}finally{imageBusy.value=false}
 }
