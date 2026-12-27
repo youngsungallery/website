@@ -201,7 +201,7 @@ async function loadImages(){
     if(!res.ok)throw Error("GitHub 이미지 목록 조회 실패 ("+res.status+")");
     const data=await res.json();
     if(data.truncated||!Array.isArray(data.tree))throw Error("이미지 목록이 불완전합니다.");
-    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&Object.hasOwn(imageCategories,x.path.split("/")[1])&&(x.path.split("/")[1]!=="art"||x.path.split("/").length===3)&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,name:x.path.split("/").pop(),category:x.path.split("/")[1],url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
+    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&Object.hasOwn(imageCategories,x.path.split("/")[1])&&(x.path.split("/")[1]!=="art"||/^youngsungallery\/art\/YS[0-9]+\.png$/.test(x.path))&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,name:x.path.split("/").pop(),category:x.path.split("/")[1],url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
     imageLoaded.value=true;
   }catch(e){imageError.value=e.message}finally{imageBusy.value=false}
 }
