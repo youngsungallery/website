@@ -40,11 +40,13 @@
         </div>
       </div>
     </section>
+    <OnlineRecommendations/>
   </section>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import OnlineRecommendations from "@/components/OnlineRecommendations.vue";
 import { loadGallery } from "@/lib/publicGallery";
 import { formatDuration } from "@/lib/timeCountdown";
 
