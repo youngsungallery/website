@@ -14,6 +14,7 @@ const isGithubHost = window.location.hostname === "youngsungallery.github.io";
 const routes = [
   { path: "/", component: HomePage },
   { path: "/exhibitions", component: () => import("@/pages/ExhibitionsPage.vue") },
+  { path: "/lectures", component: () => import("@/pages/LecturesPage.vue") },
   { path: "/admin/login", component: () => import("@/pages/admin/AdminLoginPage.vue") },
   { path: "/admin", component: () => import("@/pages/AdminPage.vue"), meta: { requiresAdmin: true } },
   { path: "/admin/exhibitions", redirect: { path: "/admin", query: { section: "exhibitions" } } },
