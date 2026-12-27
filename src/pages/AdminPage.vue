@@ -49,13 +49,13 @@
         <section v-else-if="view==='images'" class="panel dashboard-panel">
           <div class="toolbar image-toolbar"><h2>이미지 DB 자료실</h2><button :disabled="imageBusy" @click="loadImages">{{imageBusy?'불러오는 중':'목록 새로고침'}}</button></div>
           <form class="image-upload" @submit.prevent="uploadImage">
-            <div><strong>이미지 등록</strong><p class="muted">등록 즉시 IMG_DB에 커밋 · 최대 8MB</p></div>
+            <div class="upload-preview"><img v-if="uploadPreview" :src="uploadPreview" alt="등록할 이미지 미리보기" @load="previewLoaded" @error="previewSize=''"/><span v-else>이미지 미리보기</span></div><div class="upload-fields"><strong>이미지 등록</strong><p class="muted">등록 즉시 IMG_DB에 커밋 · 최대 8MB</p>
             <select v-model="uploadCategory" :disabled="uploadBusy" aria-label="등록 분류" @change="resetUpload"><option value="art">작품 이미지</option><option value="exh_main">일반 전시 포스터</option><option value="spc">특강 포스터</option></select><label v-if="uploadCategory!=='art'">{{uploadCategory==="spc"?"특강 날짜":"전시 시작일"}} <input type="date" v-model="uploadDate" required :disabled="uploadBusy"/></label>
             <input ref="uploadInput" type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy" @change="selectUpload" aria-label="등록할 이미지"/>
-            <button class="primary" type="submit" :disabled="uploadBusy||imageBusy||!uploadFile">{{uploadBusy?'등록 및 커밋 중…':'이미지 등록'}}</button>
+            <div v-if="uploadFile" class="preview-meta"><strong>{{uploadFile.name}}</strong><small>{{(uploadFile.size/1024/1024).toFixed(2)}} MB <template v-if="previewSize"> · {{previewSize}}</template></small></div><button class="primary" type="submit" :disabled="uploadBusy||imageBusy||!uploadFile">{{uploadBusy?'등록 및 커밋 중…':'이미지 등록'}}</button>
             <p class="muted upload-hint">{{uploadCategory==='art'?'YS 다음 번호 자동 부여':uploadDate?uploadCategory+'_'+uploadDate.replace(/-/g,'_')+'.png':'날짜를 선택해 주세요'}}</p>
             <p v-if="uploadMessage" :class="{'upload-error':uploadError}" class="upload-hint" role="status">{{uploadMessage}}</p>
-          </form>
+          </div></form>
           <p class="muted">GitHub IMG_DB · 영선갤러리 이미지 {{imageLoaded?imageRows.length+'건':''}}</p>
           <div class="filters image-filters"><select v-model="imageCategory" aria-label="이미지 분류"><option value="all">전체 이미지</option><option v-for="(label,key) in imageCategories" :key="key" :value="key">{{label}}</option></select><input v-model="imageQuery" type="search" placeholder="파일명 또는 폴더 검색" aria-label="이미지 검색"/></div>
           <p v-if="imageError" class="notice error" role="alert">{{imageError}}</p>
@@ -142,7 +142,7 @@
 </template>
 
 <script setup>
-import {computed,ref,onMounted,watch} from "vue";
+import {computed,ref,onMounted,onBeforeUnmount,watch} from "vue";
 import {useRoute,useRouter} from "vue-router";
 import {logoutAdmin} from "@/lib/googleAuth";
 import {kinds,labels,initial,copy,same,fetchOriginal,reconcile,rowsFor,statsFor,editRecord,revertRecord,hasChanges,hasConflicts,exportFiles,zipFiles,restore,persist,fileName,imagePath,imageOf,kstDate} from "@/lib/adminData";
@@ -196,6 +196,11 @@ const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
 const imageCategories={art:"작품",exh:"전시 포스터"};
 const uploadDate=ref("");
 const uploadCategory=ref("art"),uploadInput=ref(null),uploadFile=ref(null),uploadBusy=ref(false),uploadMessage=ref(""),uploadError=ref(false);
+const uploadPreview=ref(""),previewSize=ref("");
+function clearPreview(){if(uploadPreview.value)URL.revokeObjectURL(uploadPreview.value);uploadPreview.value="";previewSize.value=""}
+watch(uploadFile,file=>{clearPreview();if(file)uploadPreview.value=URL.createObjectURL(file)},{flush:"sync"});
+onBeforeUnmount(clearPreview);
+function previewLoaded(event){previewSize.value=event.target.naturalWidth+" × "+event.target.naturalHeight+" px"}
 function resetUpload(){uploadFile.value=null;if(uploadInput.value)uploadInput.value.value="";uploadMessage.value="";uploadError.value=false}
 function selectUpload(event){uploadFile.value=event.target.files?.[0]||null;uploadMessage.value="";uploadError.value=false}
 async function uploadImage(){
@@ -514,4 +519,5 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .image-toolbar{padding:0 0 14px}.image-filters{margin:16px 0}.image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}.image-card{min-width:0;display:flex;flex-direction:column;gap:7px;border:1px solid #e4e6df;border-radius:10px;padding:10px;background:white}.image-card a{display:block;background:#f4f5f1;border-radius:6px;overflow:hidden}.image-card img{display:block;width:100%;height:150px;object-fit:contain}.image-card strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.image-card small{font-size:11px;color:#748078}.image-card button{font-size:11px;padding:6px;margin-top:auto}
 .image-upload{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px;border:1px solid #e4e6df;border-radius:10px;background:#f7f7f2;margin:12px 0 18px}.image-upload>div{flex:1;min-width:160px}.image-upload p{margin:4px 0 0;font-size:12px}.image-upload input{max-width:100%;min-width:0}.image-upload .upload-hint{flex-basis:100%}.upload-error{color:#a33333}
 .image-actions{display:flex;gap:6px;align-items:center}.image-actions>*{flex:1}.image-replace{position:relative;overflow:hidden;text-align:center;border:1px solid #d8ded7;border-radius:6px;padding:6px;cursor:pointer}.image-replace input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.image-actions button{color:#a33333}
+.image-upload{display:grid;grid-template-columns:minmax(160px,240px) minmax(0,1fr);align-items:start;gap:20px}.image-upload .upload-preview{min-width:0;height:240px;display:flex;align-items:center;justify-content:center;background:#eceee8;border:1px solid #e0e3db;border-radius:8px;overflow:hidden;color:#68756b;font-size:13px}.upload-preview img{width:100%;height:100%;object-fit:contain}.image-upload .upload-fields{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:10px}.upload-fields .preview-meta{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.preview-meta small{color:#68756b}@media(max-width:760px){.image-upload{grid-template-columns:1fr}}
 </style>
