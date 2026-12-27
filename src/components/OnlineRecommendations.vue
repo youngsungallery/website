@@ -8,7 +8,7 @@ import {ref,onMounted,onBeforeUnmount} from 'vue';
 import {loadOnlineExhibitions} from '@/lib/onlineExhibitions';
 const shows=ref([]),error=ref(false),offset=ref(0);let timer;
 function current(e){return e.works[offset.value%e.works.length]}
-onMounted(async()=>{timer=setInterval(()=>offset.value++,5000);try{shows.value=await loadOnlineExhibitions()}catch{error.value=true}});
+onMounted(async()=>{timer=setInterval(()=>offset.value++,10000);try{shows.value=await loadOnlineExhibitions()}catch{error.value=true}});
 onBeforeUnmount(()=>clearInterval(timer));
 </script>
 <style scoped>
