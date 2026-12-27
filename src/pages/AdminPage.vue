@@ -60,7 +60,7 @@
           <div class="filters image-filters"><select v-model="imageCategory" aria-label="이미지 분류"><option value="all">전체 이미지</option><option v-for="(label,key) in imageCategories" :key="key" :value="key">{{label}}</option></select><input v-model="imageQuery" type="search" placeholder="파일명 또는 폴더 검색" aria-label="이미지 검색"/></div>
           <p v-if="imageError" class="notice error" role="alert">{{imageError}}</p>
           <p v-if="imageBusy" class="muted">이미지 목록을 불러오는 중…</p>
-          <div class="image-grid"><article v-for="img in imageVisible" :key="img.path" class="image-card"><a :href="img.url" target="_blank" rel="noopener noreferrer"><img :src="img.url" :alt="img.name" loading="lazy" referrerpolicy="no-referrer"/></a><small>{{imageCategories[img.category]}}</small><strong :title="img.path">{{img.name}}</strong><button @click="copyImage(img)">파일명 복사</button></article></div>
+          <div class="image-grid"><article v-for="img in imageVisible" :key="img.path" class="image-card"><a :href="img.url" target="_blank" rel="noopener noreferrer"><img :src="img.url" :alt="img.name" loading="lazy" referrerpolicy="no-referrer"/></a><small>{{imageCategories[img.category]}}</small><strong :title="img.path">{{img.name}}</strong><button @click="copyImage(img)">파일명 복사</button><div v-if="img.path.split('/').length===3&&img.name.endsWith('.png')" class="image-actions"><label class="image-replace">교체<input type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy||imageBusy" @change="replaceImage(img,$event)"/></label><button :disabled="uploadBusy||imageBusy" @click="deleteImage(img)">삭제</button></div></article></div>
           <p v-if="imageLoaded&&!imageFiltered.length" class="empty">검색 결과가 없습니다.</p>
           <p v-if="imageCopyMessage" class="muted" role="status">{{imageCopyMessage}}</p>
           <div v-if="imageLoaded" class="pager"><button :disabled="imagePage<=1" @click="imagePage--">이전</button><span>{{imagePage}} / {{imagePages}} · {{imageFiltered.length}}건</span><button :disabled="imagePage>=imagePages" @click="imagePage++">다음</button></div>
@@ -228,7 +228,7 @@ async function uploadImage(){
     imageCategory.value=savedCategory;imageQuery.value=savedName;imagePage.value=1;
     await loadImages();
     if(!imageRows.value.some(x=>x.path===result.path)){
-      imageRows.value=[...imageRows.value,{path:result.path,name:savedName,category:savedCategory,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+result.path.split("/").map(encodeURIComponent).join("/")}].sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
+      imageRows.value=[...imageRows.value,{path:result.path,sha:result.sha,name:savedName,category:savedCategory,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+result.path.split("/").map(encodeURIComponent).join("/")}].sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
       imageLoaded.value=true;
     }
   }catch(e){uploadError.value=true;uploadMessage.value=e.message||"등록 실패"}finally{uploadBusy.value=false}
@@ -244,14 +244,37 @@ async function loadImages(){
   if(imageBusy.value)return;
   imageBusy.value=true;imageError.value="";
   try{
-    const res=await fetch("https://api.github.com/repos/youngsungallery/IMG_DB/git/trees/main?recursive=1",{headers:{Accept:"application/vnd.github+json"},credentials:"omit"});
+    const res=await fetch("https://api.github.com/repos/youngsungallery/IMG_DB/git/trees/main?recursive=1",{headers:{Accept:"application/vnd.github+json"},credentials:"omit",cache:"no-store"});
     if(!res.ok)throw Error("GitHub 이미지 목록 조회 실패 ("+res.status+")");
     const data=await res.json();
     if(data.truncated||!Array.isArray(data.tree))throw Error("이미지 목록이 불완전합니다.");
-    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&Object.hasOwn(imageCategories,x.path.split("/")[1])&&(x.path.split("/")[1]!=="art"||/^youngsungallery\/art\/YS[0-9]+\.png$/.test(x.path))&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,name:x.path.split("/").pop(),category:x.path.split("/")[1],url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
+    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&Object.hasOwn(imageCategories,x.path.split("/")[1])&&(x.path.split("/")[1]!=="art"||/^youngsungallery\/art\/YS[0-9]+\.png$/.test(x.path))&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,sha:x.sha,name:x.path.split("/").pop(),category:x.path.split("/")[1],url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
     imageLoaded.value=true;
   }catch(e){imageError.value=e.message}finally{imageBusy.value=false}
 }
+async function mutateImage(img,method,file){
+  if(uploadBusy.value||imageBusy.value)return;
+  if(!img.sha){imageCopyMessage.value="목록을 새로고침해 주세요.";return}
+  if(!window.confirm(img.name+(method==="DELETE"?" 삭제하시겠습니까?":" 이미지를 교체하시겠습니까?")))return;
+  uploadBusy.value=true;imageCopyMessage.value="";
+  try{
+    const token=sessionStorage.getItem("youngsun.admin.google.idToken");if(!token)throw Error("다시 로그인해 주세요.");
+    const body=new FormData();body.append("path",img.path);body.append("sha",img.sha);
+    if(file){
+      if(!file.size||file.size>8*1024*1024)throw Error("최대 8MB");
+      const bitmap=await createImageBitmap(file);let png;
+      try{if(bitmap.width*bitmap.height>40000000)throw Error("해상도가 너무 큽니다.");const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext("2d").drawImage(bitmap,0,0);png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));}finally{bitmap.close()}
+      if(!png||png.size>8*1024*1024)throw Error("PNG 변환 후 최대 8MB 초과");body.append("file",png,"upload.png");
+    }
+    const response=await fetch("https://youngsungallery-api.evepoi.workers.dev/api/images",{method,headers:{Authorization:"Bearer "+token},body,credentials:"omit",cache:"no-store",redirect:"error"});
+    const result=await response.json();if(!response.ok||!result.success)throw Error(result.error||"이미지 변경 실패");
+    if(method==="DELETE")imageRows.value=imageRows.value.filter(x=>x.path!==img.path);
+    else imageRows.value=imageRows.value.map(x=>x.path===img.path?{...x,sha:result.sha,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+img.path.split("/").map(encodeURIComponent).join("/")}:x);
+    imageCopyMessage.value=img.name+" "+(method==="DELETE"?"삭제":"교체")+" 완료 · "+result.commitSha.slice(0,7);
+  }catch(e){imageCopyMessage.value=e.message}finally{uploadBusy.value=false}
+}
+function replaceImage(img,event){const file=event.target.files?.[0];event.target.value="";if(file)mutateImage(img,"PUT",file)}
+function deleteImage(img){return mutateImage(img,"DELETE")}
 async function copyImage(img){try{await navigator.clipboard.writeText(img.name);imageCopyMessage.value=img.name+" 복사 완료"}catch{imageCopyMessage.value="복사 실패: "+img.name}}
 function recentSchedule(k){return rowsFor(state.value,k).filter(r=>r.status!=="deleted").sort((a,b)=>String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||""))).slice(0,4)}
 const busy=ref(true),storageOK=ref(false),message=ref("GitHub 원본을 불러오는 중…"),isError=ref(false);
@@ -490,4 +513,5 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .sidebar{max-height:calc(100vh - 100px);overflow-y:auto}
 .image-toolbar{padding:0 0 14px}.image-filters{margin:16px 0}.image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}.image-card{min-width:0;display:flex;flex-direction:column;gap:7px;border:1px solid #e4e6df;border-radius:10px;padding:10px;background:white}.image-card a{display:block;background:#f4f5f1;border-radius:6px;overflow:hidden}.image-card img{display:block;width:100%;height:150px;object-fit:contain}.image-card strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.image-card small{font-size:11px;color:#748078}.image-card button{font-size:11px;padding:6px;margin-top:auto}
 .image-upload{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px;border:1px solid #e4e6df;border-radius:10px;background:#f7f7f2;margin:12px 0 18px}.image-upload>div{flex:1;min-width:160px}.image-upload p{margin:4px 0 0;font-size:12px}.image-upload input{max-width:100%;min-width:0}.image-upload .upload-hint{flex-basis:100%}.upload-error{color:#a33333}
+.image-actions{display:flex;gap:6px;align-items:center}.image-actions>*{flex:1}.image-replace{position:relative;overflow:hidden;text-align:center;border:1px solid #d8ded7;border-radius:6px;padding:6px;cursor:pointer}.image-replace input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.image-actions button{color:#a33333}
 </style>
