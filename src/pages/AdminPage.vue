@@ -9,6 +9,7 @@
       </div>
     </header>
     <p class="notice" :class="{error: isError}" role="status">{{ message }}</p>
+    <p class="muted" role="status">Cloudflare API · {{apiStatus}} <button @click="checkApi">재확인</button></p>
     <div class="admin-shell">
       <aside class="sidebar" aria-label="관리 메뉴">
         <p class="nav-caption">운영 관리</p>
@@ -113,6 +114,20 @@ import {logoutAdmin} from "@/lib/googleAuth";
 import {kinds,labels,initial,copy,same,fetchOriginal,reconcile,rowsFor,statsFor,editRecord,revertRecord,hasChanges,hasConflicts,exportFiles,zipFiles,restore,persist,fileName,imagePath,imageOf,kstDate} from "@/lib/adminData";
 
 const router=useRouter(),route=useRoute();
+const apiStatus=ref("확인 중");
+async function checkApi(){
+  try {
+    const token=sessionStorage.getItem("youngsun.admin.google.idToken");
+    if(!token){apiStatus.value="인증 정보 없음";return;}
+    const response=await fetch("https://youngsungallery-api.evepoi.workers.dev/api/me",{
+      headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store",redirect:"error"
+    });
+    if(!response.ok){apiStatus.value="인증 실패 ("+response.status+")";return;}
+    const data=await response.json();
+    apiStatus.value=data.authenticated===true?"인증 완료":"인증 실패";
+  }catch{apiStatus.value="API 연결 실패";}
+}
+onMounted(checkApi);
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
 function recentSchedule(k){return rowsFor(state.value,k).filter(r=>r.status!=="deleted").sort((a,b)=>String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||""))).slice(0,4)}
