@@ -35,7 +35,7 @@
               <span>{{labels[k]}} 등록 자료</span><strong>{{state.ready?counts[k].registered:'—'}}</strong>
               <small v-if="cloudMode">등록 자료 · D1</small><small v-else>신규 {{counts[k].new}} · 수정 {{counts[k].modified}} · 삭제 {{counts[k].deleted}} · 충돌 {{counts[k].conflict}}</small>
             </button>
-            <button class="summary-card" @click="view='images'"><span>이미지 자료</span><strong>—</strong><small>연동 예정</small></button>
+            <button class="summary-card" @click="view='images'"><span>이미지 자료</span><strong>{{imageLoaded?imageRows.length:"—"}}</strong><small>GitHub 이미지 저장소</small></button>
           </div>
           <section class="panel dashboard-panel"><h2>전시 및 특강 일정</h2>
             <div v-for="k in ['exhibitions','lectures']" :key="k" class="schedule-group">
@@ -44,7 +44,18 @@
               <p v-if="!recentSchedule(k).length" class="muted">표시할 자료가 없습니다.</p>
             </div>
           </section>
-          <section class="panel dashboard-panel"><h2>이미지 DB 자료실</h2><p class="muted">GitHub IMG_DB · 연동 예정</p><button @click="view='images'">자료실 열기</button></section>
+          <section class="panel dashboard-panel"><h2>이미지 DB 자료실</h2><p class="muted">GitHub IMG_DB · 이미지 검색 및 조회</p><button @click="view='images'">자료실 열기</button></section>
+        </section>
+        <section v-else-if="view==='images'" class="panel dashboard-panel">
+          <div class="toolbar image-toolbar"><h2>이미지 DB 자료실</h2><button :disabled="imageBusy" @click="loadImages">{{imageBusy?'불러오는 중':'목록 새로고침'}}</button></div>
+          <p class="muted">GitHub IMG_DB · 영선갤러리 이미지 {{imageLoaded?imageRows.length+'건':''}}</p>
+          <div class="filters image-filters"><select v-model="imageCategory" aria-label="이미지 분류"><option value="all">전체 이미지</option><option v-for="(label,key) in imageCategories" :key="key" :value="key">{{label}}</option></select><input v-model="imageQuery" type="search" placeholder="파일명 또는 폴더 검색" aria-label="이미지 검색"/></div>
+          <p v-if="imageError" class="notice error" role="alert">{{imageError}}</p>
+          <p v-if="imageBusy" class="muted">이미지 목록을 불러오는 중…</p>
+          <div class="image-grid"><article v-for="img in imageVisible" :key="img.path" class="image-card"><a :href="img.url" target="_blank" rel="noopener noreferrer"><img :src="img.url" :alt="img.name" loading="lazy" referrerpolicy="no-referrer"/></a><small>{{imageCategories[img.category]}}</small><strong :title="img.path">{{img.name}}</strong><button @click="copyImage(img)">파일명 복사</button></article></div>
+          <p v-if="imageLoaded&&!imageFiltered.length" class="empty">검색 결과가 없습니다.</p>
+          <p v-if="imageCopyMessage" class="muted" role="status">{{imageCopyMessage}}</p>
+          <div v-if="imageLoaded" class="pager"><button :disabled="imagePage<=1" @click="imagePage--">이전</button><span>{{imagePage}} / {{imagePages}} · {{imageFiltered.length}}건</span><button :disabled="imagePage>=imagePages" @click="imagePage++">다음</button></div>
         </section>
         <section v-else-if="view!=='records'" class="panel dashboard-panel">
           <h2>{{view==='images'?'이미지 DB 자료실':view}}</h2>
@@ -174,6 +185,27 @@ onMounted(refreshDb);
 const cloudMode=ref(false),localDrafts=ref(false),versions=ref(new Map());
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
+const imageCategories={art:"작품",exh:"전시 포스터",exh_poto:"전시 사진",exh_print:"인쇄 자료"};
+const imageRows=ref([]),imageLoaded=ref(false),imageBusy=ref(false),imageError=ref(""),imageQuery=ref(""),imageCategory=ref("all"),imagePage=ref(1),imageCopyMessage=ref("");
+const imageFiltered=computed(()=>imageRows.value.filter(x=>(imageCategory.value==="all"||x.category===imageCategory.value)&&x.path.toLowerCase().includes(imageQuery.value.trim().toLowerCase())));
+const imagePages=computed(()=>Math.max(1,Math.ceil(imageFiltered.value.length/24)));
+const imageVisible=computed(()=>imageFiltered.value.slice((imagePage.value-1)*24,imagePage.value*24));
+watch([imageQuery,imageCategory],()=>{imagePage.value=1});
+watch(imagePages,n=>{imagePage.value=Math.min(n,imagePage.value)});
+watch(view,v=>{if(v==="images"&&!imageLoaded.value)loadImages()});
+async function loadImages(){
+  if(imageBusy.value)return;
+  imageBusy.value=true;imageError.value="";
+  try{
+    const res=await fetch("https://api.github.com/repos/youngsungallery/IMG_DB/git/trees/main?recursive=1",{headers:{Accept:"application/vnd.github+json"},credentials:"omit"});
+    if(!res.ok)throw Error("GitHub 이미지 목록 조회 실패 ("+res.status+")");
+    const data=await res.json();
+    if(data.truncated||!Array.isArray(data.tree))throw Error("이미지 목록이 불완전합니다.");
+    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&Object.hasOwn(imageCategories,x.path.split("/")[1])&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,name:x.path.split("/").pop(),category:x.path.split("/")[1],url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
+    imageLoaded.value=true;
+  }catch(e){imageError.value=e.message}finally{imageBusy.value=false}
+}
+async function copyImage(img){try{await navigator.clipboard.writeText(img.name);imageCopyMessage.value=img.name+" 복사 완료"}catch{imageCopyMessage.value="복사 실패: "+img.name}}
 function recentSchedule(k){return rowsFor(state.value,k).filter(r=>r.status!=="deleted").sort((a,b)=>String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||""))).slice(0,4)}
 const busy=ref(true),storageOK=ref(false),message=ref("GitHub 원본을 불러오는 중…"),isError=ref(false);
 const query=ref(""),filter=ref("all"),page=ref(1),perPage=12;
@@ -409,4 +441,5 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .sidebar .status-message{color:#b6c8bc;font-size:10px;line-height:1.6;margin-top:10px}.sidebar .status-message.error{color:#ffc4bd}
 .sidebar .status-actions{display:grid;gap:5px}.sidebar .status-actions button{justify-content:center;border:1px solid #60776a;color:#e4eee7;background:transparent;padding:7px 5px;font-size:11px}.sidebar .status-actions button.primary{background:#e8eee5;color:#263b32;border-color:#e8eee5}.sidebar .status-actions button.primary:hover:not(:disabled){background:#fff;color:#263b32}
 .sidebar{max-height:calc(100vh - 100px);overflow-y:auto}
+.image-toolbar{padding:0 0 14px}.image-filters{margin:16px 0}.image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}.image-card{min-width:0;display:flex;flex-direction:column;gap:7px;border:1px solid #e4e6df;border-radius:10px;padding:10px;background:white}.image-card a{display:block;background:#f4f5f1;border-radius:6px;overflow:hidden}.image-card img{display:block;width:100%;height:150px;object-fit:contain}.image-card strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.image-card small{font-size:11px;color:#748078}.image-card button{font-size:11px;padding:6px;margin-top:auto}
 </style>
