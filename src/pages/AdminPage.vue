@@ -365,7 +365,7 @@ const diffText=computed(()=>{
   return diff.join("\n");
 });
 function posterUsed(name,id,rows=rowsFor(state.value,editing.value?.kind||"exhibitions")){return rows.some(r=>r.id!==id&&r.status!=="deleted"&&fileName(r.item)===name)}
-const availablePosters=computed(()=>imageRows.value.filter(img=>img.category===(editing.value?.kind==="lectures"?"spc":"exh")&&img.path.split("/").length===3&&/\.png$/i.test(img.name)&&!posterUsed(img.name,editing.value?.id)));
+const availablePosters=computed(()=>imageRows.value.filter(img=>(editing.value?.kind==="lectures"?img.category==="spc":img.path.split("/")[1]==="exh"&&/exh_main_/i.test(img.name))&&img.path.split("/").length===3&&/\.png$/i.test(img.name)&&!posterUsed(img.name,editing.value?.id)));
 function openEditor(row){
   if(busy.value||!storageOK.value||!state.value.ready)return;
   const item=row?copy(row.item):{};
