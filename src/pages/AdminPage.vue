@@ -1,7 +1,7 @@
 <template>
   <section class="manager">
     <header class="top">
-      <div><h1>자료 관리</h1><p class="muted">전시 · 특강 · 작품</p></div>
+      <div><h1>YOUNGSUN GALLERY</h1><p class="muted">영선갤러리 관리자</p></div>
       <div class="actions">
         <button :disabled="busy||!!editing" @click="reload">최신 자료 불러오기</button>
         <button class="primary" :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button>
@@ -9,14 +9,43 @@
       </div>
     </header>
     <p class="notice" :class="{error: isError}" role="status">{{ message }}</p>
-    <div class="tabs">
-      <button v-for="k in kinds" :key="k" class="tab" :class="{active:active===k}" :aria-pressed="active===k" :disabled="busy||!!editing" @click="selectKind(k)">
-        <strong>{{ labels[k] }} 관리</strong>
-        <span class="count">{{ state.ready ? counts[k].registered : '—' }}</span>
-        <span class="muted">신규 {{counts[k].new}} · 수정 {{counts[k].modified}} · 삭제 {{counts[k].deleted}}<template v-if="counts[k].conflict"> · 충돌 {{counts[k].conflict}}</template></span>
-      </button>
-    </div>
-    <section class="panel">
+    <div class="admin-shell">
+      <aside class="sidebar" aria-label="관리 메뉴">
+        <p class="nav-caption">운영 관리</p>
+        <button :class="{selected:view==='dashboard'}" :disabled="!!editing" @click="view='dashboard'">대시보드</button>
+        <button v-for="k in kinds" :key="k" :class="{selected:view==='records'&&active===k}" :disabled="busy||!!editing" @click="selectKind(k)">{{labels[k]}} 관리</button>
+        <button v-for="name in ['작가 관리','문의 관리']" :key="name" :class="{selected:view===name}" :disabled="!!editing" @click="view=name">{{name}}</button>
+        <p class="nav-caption">데이터 관리</p>
+        <button :class="{selected:view==='images'}" :disabled="!!editing" @click="view='images'">이미지 DB</button>
+        <button :class="{selected:view==='데이터 관리'}" :disabled="!!editing" @click="view='데이터 관리'">데이터 관리</button>
+        <p class="nav-caption">시스템</p>
+        <button :class="{selected:view==='환경 설정'}" :disabled="!!editing" @click="view='환경 설정'">환경 설정</button>
+      </aside>
+      <main class="workspace">
+        <section v-if="view==='dashboard'" class="dashboard">
+          <h2>대시보드</h2>
+          <div class="summary-grid">
+            <button v-for="k in kinds" :key="k" class="summary-card" :disabled="busy" @click="selectKind(k)">
+              <span>{{labels[k]}} 등록 자료</span><strong>{{state.ready?counts[k].registered:'—'}}</strong>
+              <small>신규 {{counts[k].new}} · 수정 {{counts[k].modified}} · 삭제 {{counts[k].deleted}} · 충돌 {{counts[k].conflict}}</small>
+            </button>
+            <button class="summary-card" @click="view='images'"><span>이미지 자료</span><strong>—</strong><small>연동 예정</small></button>
+          </div>
+          <section class="panel dashboard-panel"><h2>전시 및 특강 일정</h2>
+            <div v-for="k in ['exhibitions','lectures']" :key="k" class="schedule-group">
+              <h3>{{labels[k]}}</h3>
+              <div v-for="row in recentSchedule(k)" :key="row.id" class="schedule-row"><strong>{{row.item.title||'(제목 없음)'}}</strong><span>{{kstDate(row.item.startDate||row.item.dateTime,k==='lectures')}}</span></div>
+              <p v-if="!recentSchedule(k).length" class="muted">표시할 자료가 없습니다.</p>
+            </div>
+          </section>
+          <section class="panel dashboard-panel"><h2>이미지 DB 자료실</h2><p class="muted">GitHub IMG_DB · 연동 예정</p><button @click="view='images'">자료실 열기</button></section>
+        </section>
+        <section v-else-if="view!=='records'" class="panel dashboard-panel">
+          <h2>{{view==='images'?'이미지 DB 자료실':view}}</h2>
+          <template v-if="view==='데이터 관리'"><p class="muted">기존 원본 조회 및 변경 자료 ZIP 내보내기</p><div class="actions"><button :disabled="busy||!!editing" @click="reload">최신 자료 불러오기</button><button :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button></div></template>
+          <p v-else class="muted">{{view==='images'?'GitHub IMG_DB 목록 연동 준비 중입니다.':'추가 개발 예정입니다.'}}</p>
+        </section>
+    <section v-if="view==='records'" class="panel">
       <div class="toolbar">
         <h2>{{ labels[active] }} 관리</h2>
         <div class="filters">
@@ -47,6 +76,8 @@
     </section>
     <p class="muted bottom">내보내기 ZIP을 풀어 GitHub의 public/data 폴더에 함께 업로드해 주세요. 전시·특강은 기존 exhibitions.json 형식을 유지합니다. 내보내기 후에도 변경 상태는 GitHub 반영을 확인할 때까지 유지됩니다.</p>
     <p v-if="state.ready&&state.worksEnvelope===null" class="muted">작품 원본 파일 없음: 이미지 저장소에 있는 작품 파일명으로 신규 자료를 등록할 수 있습니다.</p>
+      </main>
+    </div>
     <Teleport to="body">
       <div v-if="editing" class="ys-editor-overlay" @keydown.esc="!busy&&closeEditor()">
         <section class="ys-editor" role="dialog" aria-modal="true" aria-label="자료 편집">
@@ -83,6 +114,8 @@ import {kinds,labels,initial,copy,same,fetchOriginal,reconcile,rowsFor,statsFor,
 
 const router=useRouter(),route=useRoute();
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
+const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
+function recentSchedule(k){return rowsFor(state.value,k).filter(r=>r.status!=="deleted").sort((a,b)=>String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||""))).slice(0,4)}
 const busy=ref(true),storageOK=ref(false),message=ref("GitHub 원본을 불러오는 중…"),isError=ref(false);
 const query=ref(""),filter=ref("all"),page=ref(1),perPage=12;
 const editing=ref(null),form=ref({}),editorError=ref("");
@@ -103,7 +136,7 @@ const visibleRows=computed(()=>filtered.value.slice((page.value-1)*perPage,page.
 watch([query,filter,active],()=>{page.value=1});
 watch(pages,n=>{page.value=Math.min(page.value,n)});
 watch(()=>route.query.section,k=>{if(kinds.includes(k)&&!editing.value)selectKind(k)});
-function selectKind(k){active.value=k;query.value="";filter.value="all";page.value=1}
+function selectKind(k){view.value="records";active.value=k;query.value="";filter.value="all";page.value=1}
 function detail(v){
   if(active.value==="exhibitions")return [kstDate(v.startDate),kstDate(v.endDate)||"상설"].filter(Boolean).join(" – ");
   if(active.value==="lectures")return kstDate(v.dateTime,true);
@@ -256,4 +289,14 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .diff{background:#f7f7f6;border-radius:7px;padding:12px;max-height:180px;overflow:auto;white-space:pre-wrap;font-size:12px;overflow-wrap:anywhere}
 .editor-actions{justify-content:flex-end;margin-top:18px}.bottom{margin:14px 0}
 @media(max-width:650px){.tabs{gap:5px}.tab{padding:10px}.tab.active{padding:9px}.tab strong{font-size:13px}.tab .muted{font-size:10px}.tab .count{font-size:20px}.toolbar{padding:10px}th,td{padding:8px}.formgrid{grid-template-columns:1fr}.top .actions{width:100%}.top .actions button{flex:1}.filters input{width:100%}}
+.admin-shell{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;align-items:start}
+.sidebar{display:flex;flex-direction:column;gap:5px;background:#fff;border:1px solid #dededb;border-radius:10px;padding:12px;position:sticky;top:12px}
+.sidebar button{text-align:left;border:0;background:transparent;padding:11px 12px}
+.sidebar button.selected{background:#e9efeb;color:#25362e;font-weight:700}
+.nav-caption{font-size:11px;color:#777;margin:12px 10px 4px}
+.workspace{min-width:0;background:#f5f6f5;border-radius:10px;padding:18px}
+.dashboard{display:grid;gap:16px}.summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.summary-card{text-align:left;display:grid;gap:8px;padding:18px}.summary-card strong{font-size:28px}.summary-card small{color:#747474}
+.dashboard-panel{padding:18px}.schedule-group h3{font-size:13px;color:#666}.schedule-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eee}.schedule-row span{color:#666;font-size:12px}
+@media(max-width:900px){.admin-shell{grid-template-columns:150px minmax(0,1fr);gap:10px}.workspace{padding:10px}}
 </style>
