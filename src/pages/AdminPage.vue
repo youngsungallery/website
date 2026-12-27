@@ -119,7 +119,7 @@
           <div class="top"><h2>{{labels[editing.kind]}} {{editing.id?'자료 수정':'신규 등록'}}</h2><button :disabled="busy" @click="closeEditor">닫기</button></div>
           <form @submit.prevent="saveEditor">
             <div class="formgrid">
-              <label v-for="field in schemas[editing.kind]" :key="field[0]" :class="{'poster-field':['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'}">{{field[1]}}
+              <label v-for="field in schemas[editing.kind].filter(f=>f[0]!=='exhibitionId')" :key="field[0]" :class="{'poster-field':['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'}">{{field[1]}}
                 <select v-if="field[2]==='exhibition'" v-model="form[field[0]]"><option value="">연결 없음</option><option v-for="ex in exhibitionOptions" :key="ex.id" :value="ex.id">{{ex.item.title}}{{matchingExhibitions.some(r=>r.id===ex.id)?" · 일정 일치":""}}</option></select>
                 <div v-else-if="['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><button v-if="editing.kind==='lectures'" type="button" @click="form.imageFileName=''">포스터 없음</button><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" @change="field[0]==='dateTime'&&matchLectureExhibition()" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
               </label>
@@ -385,7 +385,7 @@ function openEditor(row){
   if(busy.value||!storageOK.value||!state.value.ready)return;
   const item=row?copy(row.item):{};
   editing.value={kind:active.value,id:row?.id||null,item,status:row?.status||"clean",version:row?versions.value.get(JSON.stringify([active.value,row.id])):null};
-  form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";if(["exhibitions","lectures"].includes(active.value))loadImages();
+  form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";if(["exhibitions","lectures"].includes(active.value))loadImages();if(active.value==="lectures")matchLectureExhibition();
 }
 function closeEditor(){editing.value=null;editorError.value=""}
 async function saveCloud(method,body){
@@ -405,6 +405,7 @@ async function applyEditor(next){
 async function saveEditor(){
   if(!editing.value||busy.value)return;
   const {kind,id,item:before}=editing.value,item=copy(before);
+  if(kind==="lectures")matchLectureExhibition();
   try{
     for(const [key,,type] of schemas[kind]){
       const value=String(form.value[key]??"").trim();
