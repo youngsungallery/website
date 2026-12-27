@@ -3,6 +3,13 @@ import { createRouter, createWebHistory } from "vue-router";
 import { getAdminSession, logoutAdmin } from "@/lib/googleAuth";
 import HomePage from "@/pages/HomePage.vue";
 
+export function isDesktopAdminDevice() {
+  const ua = navigator.userAgent || "";
+  if (navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile|Tablet|Windows Phone|Silk|Kindle/i.test(ua)) return false;
+  if (/Macintosh|MacIntel/i.test(ua + " " + navigator.platform) && navigator.maxTouchPoints > 1) return false;
+  return /Windows NT|Macintosh|Linux|CrOS/i.test(ua);
+}
+
 const isGithubHost = window.location.hostname === "youngsungallery.github.io";
 const routes = [
   { path: "/", component: HomePage },
@@ -27,6 +34,7 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
+  if (/^\/admin(?:\/|$)/i.test(to.path) && !isDesktopAdminDevice()) return "/";
   if (!to.meta.requiresAdmin && to.path !== "/admin/login") return true;
   const session = await getAdminSession();
   if (to.path === "/admin/login") return session ? "/admin" : true;
