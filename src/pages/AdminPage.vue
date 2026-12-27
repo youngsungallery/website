@@ -233,15 +233,16 @@ async function uploadImage(){
     imageCategory.value=savedCategory;imageQuery.value=savedName;imagePage.value=1;
     await loadImages();
     if(!imageRows.value.some(x=>x.path===result.path)){
-      imageRows.value=[...imageRows.value,{path:result.path,sha:result.sha,name:savedName,category:savedCategory,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+result.path.split("/").map(encodeURIComponent).join("/")}].sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
+      imageRows.value=[...imageRows.value,{path:result.path,sha:result.sha,name:savedName,category:savedCategory,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+result.path.split("/").map(encodeURIComponent).join("/")}].sort((a,b)=>b.path.localeCompare(a.path,"ko",{numeric:true}));
       imageLoaded.value=true;
     }
   }catch(e){uploadError.value=true;uploadMessage.value=e.message||"등록 실패"}finally{uploadBusy.value=false}
 }
 const imageRows=ref([]),imageLoaded=ref(false),imageBusy=ref(false),imageError=ref(""),imageQuery=ref(""),imageCategory=ref("all"),imagePage=ref(1),imageCopyMessage=ref("");
 const imageFiltered=computed(()=>imageRows.value.filter(x=>(imageCategory.value==="all"||x.category===imageCategory.value)&&x.path.toLowerCase().includes(imageQuery.value.trim().toLowerCase())));
-const imagePages=computed(()=>Math.max(1,Math.ceil(imageFiltered.value.length/24)));
-const imageVisible=computed(()=>imageFiltered.value.slice((imagePage.value-1)*24,imagePage.value*24));
+const imagePerPage=30;
+const imagePages=computed(()=>Math.max(1,Math.ceil(imageFiltered.value.length/imagePerPage)));
+const imageVisible=computed(()=>imageFiltered.value.slice((imagePage.value-1)*imagePerPage,imagePage.value*imagePerPage));
 watch([imageQuery,imageCategory],()=>{imagePage.value=1});
 watch(imagePages,n=>{imagePage.value=Math.min(n,imagePage.value)});
 watch(view,v=>{if((v==="images"||v==="데이터 관리")&&!imageLoaded.value)loadImages()});
@@ -253,7 +254,7 @@ async function loadImages(){
     if(!res.ok)throw Error("GitHub 이미지 목록 조회 실패 ("+res.status+")");
     const data=await res.json();
     if(data.truncated||!Array.isArray(data.tree))throw Error("이미지 목록이 불완전합니다.");
-    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&Object.hasOwn(imageCategories,x.path.split("/")[1])&&(x.path.split("/")[1]!=="art"||/^youngsungallery\/art\/YS[0-9]+\.png$/.test(x.path))&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,sha:x.sha,name:x.path.split("/").pop(),category:x.path.split("/")[1],url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
+    imageRows.value=data.tree.filter(x=>x.type==="blob"&&x.path.startsWith("youngsungallery/")&&Object.hasOwn(imageCategories,x.path.split("/")[1])&&(x.path.split("/")[1]!=="art"||/^youngsungallery\/art\/YS[0-9]+\.png$/.test(x.path))&&/\.(png|jpe?g|webp|gif|avif)$/i.test(x.path)).map(x=>({path:x.path,sha:x.sha,name:x.path.split("/").pop(),category:x.path.split("/")[1],url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/"+x.path.split("/").map(encodeURIComponent).join("/") })).sort((a,b)=>b.path.localeCompare(a.path,"ko",{numeric:true}));
     imageLoaded.value=true;
   }catch(e){imageError.value=e.message}finally{imageBusy.value=false}
 }
@@ -516,7 +517,7 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .sidebar .status-message{color:#b6c8bc;font-size:10px;line-height:1.6;margin-top:10px}.sidebar .status-message.error{color:#ffc4bd}
 .sidebar .status-actions{display:grid;gap:5px}.sidebar .status-actions button{justify-content:center;border:1px solid #60776a;color:#e4eee7;background:transparent;padding:7px 5px;font-size:11px}.sidebar .status-actions button.primary{background:#e8eee5;color:#263b32;border-color:#e8eee5}.sidebar .status-actions button.primary:hover:not(:disabled){background:#fff;color:#263b32}
 .sidebar{max-height:calc(100vh - 100px);overflow-y:auto}
-.image-toolbar{padding:0 0 14px}.image-filters{margin:16px 0}.image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}.image-card{min-width:0;display:flex;flex-direction:column;gap:7px;border:1px solid #e4e6df;border-radius:10px;padding:10px;background:white}.image-card a{display:block;background:#f4f5f1;border-radius:6px;overflow:hidden}.image-card img{display:block;width:100%;height:150px;object-fit:contain}.image-card strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.image-card small{font-size:11px;color:#748078}.image-card button{font-size:11px;padding:6px;margin-top:auto}
+.image-toolbar{padding:0 0 14px}.image-filters{margin:16px 0}.image-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}.image-card{min-width:0;display:flex;flex-direction:column;gap:7px;border:1px solid #e4e6df;border-radius:10px;padding:10px;background:white}.image-card a{display:block;background:#f4f5f1;border-radius:6px;overflow:hidden}.image-card img{display:block;width:100%;height:150px;object-fit:contain}.image-card strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.image-card small{font-size:11px;color:#748078}.image-card button{font-size:11px;padding:6px;margin-top:auto}
 .image-upload{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px;border:1px solid #e4e6df;border-radius:10px;background:#f7f7f2;margin:12px 0 18px}.image-upload>div{flex:1;min-width:160px}.image-upload p{margin:4px 0 0;font-size:12px}.image-upload input{max-width:100%;min-width:0}.image-upload .upload-hint{flex-basis:100%}.upload-error{color:#a33333}
 .image-actions{display:flex;gap:6px;align-items:center}.image-actions>*{flex:1}.image-replace{position:relative;overflow:hidden;text-align:center;border:1px solid #d8ded7;border-radius:6px;padding:6px;cursor:pointer}.image-replace input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.image-actions button{color:#a33333}
 .image-upload{display:grid;grid-template-columns:minmax(160px,240px) minmax(0,1fr);align-items:start;gap:20px}.image-upload .upload-preview{min-width:0;height:240px;display:flex;align-items:center;justify-content:center;background:#eceee8;border:1px solid #e0e3db;border-radius:8px;overflow:hidden;color:#68756b;font-size:13px}.upload-preview img{width:100%;height:100%;object-fit:contain}.image-upload .upload-fields{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:10px}.upload-fields .preview-meta{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.preview-meta small{color:#68756b}@media(max-width:760px){.image-upload{grid-template-columns:1fr}}
