@@ -120,8 +120,8 @@
           <form @submit.prevent="saveEditor">
             <div class="formgrid">
               <label v-for="field in schemas[editing.kind]" :key="field[0]" :class="{'poster-field':['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'}">{{field[1]}}
-                <select v-if="field[2]==='exhibition'" v-model="form[field[0]]"><option value="">연결 없음</option><option v-for="ex in exhibitionOptions" :key="ex.id" :value="ex.id">{{ex.item.title}}</option></select>
-                <div v-else-if="['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><button v-if="editing.kind==='lectures'" type="button" @click="form.imageFileName=''">포스터 없음</button><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
+                <select v-if="field[2]==='exhibition'" v-model="form[field[0]]"><option value="">연결 없음</option><option v-for="ex in exhibitionOptions" :key="ex.id" :value="ex.id">{{ex.item.title}}{{matchingExhibitions.some(r=>r.id===ex.id)?" · 일정 일치":""}}</option></select>
+                <div v-else-if="['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><button v-if="editing.kind==='lectures'" type="button" @click="form.imageFileName=''">포스터 없음</button><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" @change="field[0]==='dateTime'&&matchLectureExhibition()" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
               </label>
               <div v-if="previewImage" class="image-preview"><img :src="previewImage" alt="이미지 미리보기" referrerpolicy="no-referrer"/></div>
             </div>
@@ -341,6 +341,20 @@ function fieldValue(item,key,type){
   if(type==="date")return kstDate(item[key]);
   if(type==="datetime-local")return kstDate(item[key],true).replace(" ","T");
   return item[key]??"";
+}
+const matchingExhibitions=computed(()=>{
+  const day=String(form.value.dateTime||"").slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return [];
+  return rowsFor(state.value,"exhibitions").filter(r=>{
+    if(r.status==="deleted")return false;
+    const start=kstDate(r.item.startDate),end=kstDate(r.item.endDate);
+    return !!start&&start<=day&&(!end||day<=end);
+  });
+});
+function matchLectureExhibition(){
+  if(editing.value?.kind!=="lectures")return;
+  const matches=matchingExhibitions.value;
+  form.value.exhibitionId=matches.length===1?matches[0].id:matches.some(r=>r.id===form.value.exhibitionId)?form.value.exhibitionId:"";
 }
 const exhibitionOptions=computed(()=>{
   const options=rowsFor(state.value,"exhibitions").filter(x=>x.status!=="deleted");
