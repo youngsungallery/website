@@ -143,13 +143,13 @@
         "title": "동서양의 만남 특별전",
         "artistName": "영선갤러리",
         "cardName": "소장전",
-        "imageUrl": "",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_all_old.png",
         "startDate": "2018-11-30T15:00:00.000Z",
         "endDate": "2019-04-29T15:00:00.000Z",
         "hasLecture": false,
         "createdAt": "2026-01-22T04:08:22.343Z",
         "lectureId": "",
-        "updatedAt": "2026-01-22T04:08:22.573Z"
+        "updatedAt": "2026-12-27T10:34:22.733Z"
       },
       {
         "id": "nIzmOhDRfgWAdD2UfF9l",
@@ -157,27 +157,13 @@
         "title": "Interlace",
         "artistName": "홍일화",
         "cardName": "영선갤러리",
-        "imageUrl": "https://github.com/youngsungallery/IMG_DB/blob/main/youngsungallery/exh/exh_main_2017_07_01.png?raw=true",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_all_old.png",
         "startDate": "2018-02-28T15:00:00.000Z",
         "endDate": "2018-04-29T15:00:00.000Z",
         "hasLecture": true,
         "createdAt": "2026-01-22T03:47:09.744Z",
         "lectureId": "eJFQuZWVVWAjdLBBJfDi",
-        "updatedAt": "2026-01-22T03:56:22.625Z"
-      },
-      {
-        "id": "scTpf5ZYvHMpss6Oe7Pz",
-        "deleted": false,
-        "title": "영통구청 갤러리 작품전",
-        "artistName": "영통구청",
-        "cardName": "",
-        "imageUrl": "",
-        "startDate": "2018-11-15T15:00:00.000Z",
-        "endDate": "2019-01-29T15:00:00.000Z",
-        "hasLecture": false,
-        "createdAt": "2026-01-22T04:06:54.686Z",
-        "lectureId": "",
-        "updatedAt": "2026-01-22T04:06:54.907Z"
+        "updatedAt": "2026-12-27T10:33:24.993Z"
       },
       {
         "id": "w3K5BWACIW4hinhPDUv1",
@@ -243,11 +229,11 @@
         "cardName": "소장전",
         "imageUrl": "https://github.com/youngsungallery/IMG_DB/blob/main/youngsungallery/exh/exh_main_2025_04_05.png?raw=true",
         "startDate": "2025-04-04T15:00:00.000Z",
-        "endDate": null,
+        "endDate": "2025-06-29T15:00:00.000Z",
         "hasLecture": false,
         "createdAt": "2026-01-23T03:48:18.276Z",
         "lectureId": "",
-        "updatedAt": "2026-01-23T03:48:18.504Z"
+        "updatedAt": "2026-12-27T10:38:54.576Z"
       },
       {
         "id": "96kPLQRbeiNJFrIxiqAN",
@@ -605,13 +591,13 @@
         "title": "홍일화 작품전",
         "artistName": "홍일화",
         "cardName": "영선갤러리",
-        "imageUrl": "",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_all_old.png",
         "startDate": "2021-05-31T15:00:00.000Z",
         "endDate": "2021-07-30T15:00:00.000Z",
         "hasLecture": false,
         "createdAt": "2026-01-23T02:45:52.677Z",
         "lectureId": "",
-        "updatedAt": "2026-01-23T02:45:52.905Z"
+        "updatedAt": "2026-12-27T10:35:27.031Z"
       },
       {
         "id": "wIAhgrw2F720o7l1ZrlP",
@@ -633,13 +619,13 @@
         "title": "7주년 특별전",
         "artistName": "영선갤러리",
         "cardName": "7주년",
-        "imageUrl": "https://github.com/youngsungallery/IMG_DB/blob/main/youngsungallery/exh/exh_main_2022_11_01.png?raw=true",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_2022_12_01.png",
         "startDate": "2022-11-30T15:00:00.000Z",
         "endDate": "2023-02-27T15:00:00.000Z",
         "hasLecture": true,
         "createdAt": "2026-01-23T03:24:24.492Z",
         "lectureId": "SvQPjyvgrkQs8LQNWSTk",
-        "updatedAt": "2026-01-23T03:24:25.033Z"
+        "updatedAt": "2026-12-27T10:37:00.351Z"
       },
       {
         "id": "xSKIYRLEx8vfJmPIjtDV",
@@ -696,6 +682,78 @@
         "createdAt": "2026-01-27T03:43:58.702Z",
         "lectureId": "VOSCWU4KXipLT6BUwT66",
         "updatedAt": "2026-01-27T03:43:59.154Z"
+      },
+      {
+        "title": "피카소가 사랑한 아프리카 작가전",
+        "artistName": "영선갤러리",
+        "cardName": "아프리카 작가 특별 기획전",
+        "startDate": "2026-07-31T15:00:00.000Z",
+        "endDate": "2026-10-29T15:00:00.000Z",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_2026_08_01.png",
+        "id": "1f8b8cc8-1c82-4fc3-b65c-c3b8886057cf",
+        "deleted": false,
+        "createdAt": "2026-12-27T10:41:57.335Z",
+        "updatedAt": "2026-12-27T10:41:57.335Z"
+      },
+      {
+        "title": "행복을 그리다",
+        "artistName": "헨드릭 릴랑가",
+        "cardName": "특별기획전",
+        "startDate": "2025-12-09T15:00:00.000Z",
+        "endDate": "2026-02-27T15:00:00.000Z",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_2025_12_10.png",
+        "id": "3ab3d826-df94-42eb-a2e6-8ebdeeca16fd",
+        "deleted": false,
+        "createdAt": "2026-12-27T10:39:49.436Z",
+        "updatedAt": "2026-12-27T10:39:49.436Z"
+      },
+      {
+        "title": "우리가 사랑한 작가들",
+        "artistName": "영선갤러리",
+        "cardName": "특별 기획 판화전",
+        "startDate": "2026-03-09T15:00:00.000Z",
+        "endDate": "2026-04-29T15:00:00.000Z",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_2026_03_10.png",
+        "id": "92656b7f-9bd0-4a28-8388-be69d5e46ecc",
+        "deleted": false,
+        "createdAt": "2026-12-27T10:40:31.718Z",
+        "updatedAt": "2026-12-27T10:40:31.718Z"
+      },
+      {
+        "title": "개관전",
+        "artistName": "영선갤러리",
+        "cardName": "개관전",
+        "startDate": "2016-03-31T15:00:00.000Z",
+        "endDate": "2016-04-29T15:00:00.000Z",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_2016_04_01.png",
+        "id": "a3f0bd97-926e-49a6-be31-220a32864cf1",
+        "deleted": false,
+        "createdAt": "2026-12-27T10:19:18.688Z",
+        "updatedAt": "2026-12-27T10:19:18.689Z"
+      },
+      {
+        "title": "10년의 안목. 예술로 남다",
+        "artistName": "영선갤러리",
+        "cardName": "소장 작품전",
+        "startDate": "2026-11-06T15:00:00.000Z",
+        "endDate": "2027-01-30T15:00:00.000Z",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_2026_11_07.png",
+        "id": "ace79b34-7796-4a93-8c25-492735e1e93f",
+        "deleted": false,
+        "createdAt": "2026-12-27T10:42:52.921Z",
+        "updatedAt": "2026-12-27T10:42:52.921Z"
+      },
+      {
+        "title": "개관 10주년 기념",
+        "artistName": "영선갤러리",
+        "cardName": "소장작품전",
+        "startDate": "2026-05-10T15:00:00.000Z",
+        "endDate": "2026-07-29T15:00:00.000Z",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/exh_main_2026_05_11.png",
+        "id": "b1e17d2e-ebe1-4ae9-8886-f824513448e4",
+        "deleted": false,
+        "createdAt": "2026-12-27T10:41:16.350Z",
+        "updatedAt": "2026-12-27T10:41:16.350Z"
       }
     ],
     "lectures": [
@@ -881,10 +939,10 @@
         "exhibitionId": "T8lNU8Vs7ZXCCGVoCpVc",
         "title": "이승철 교수의 한지이야기, 유럽과 미주지역 순회전 이야기",
         "instructor": "이승철 교수",
-        "imageUrl": "",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/spc_2023_06_10.png",
         "dateTime": "2023-06-10T06:00:00.000Z",
         "createdAt": "2026-01-23T03:30:01.947Z",
-        "updatedAt": "2026-01-23T03:30:01.947Z"
+        "updatedAt": "2026-12-27T10:52:21.457Z"
       },
       {
         "id": "KZCYiHpUUx4TyQEl6hCO",
@@ -1035,10 +1093,32 @@
         "exhibitionId": "0sXI1RqcS8qqH2c5imit",
         "title": "작가와의 만남",
         "instructor": "김정환 작가",
-        "imageUrl": "",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/spc_2025_11_08.png",
         "dateTime": "2025-11-08T06:00:00.000Z",
         "createdAt": "2026-01-27T03:43:58.937Z",
-        "updatedAt": "2026-01-27T03:43:58.937Z"
+        "updatedAt": "2026-12-27T10:52:41.852Z"
+      },
+      {
+        "title": "우향 박래현 작품으로 본 한국적 미감의 현대성",
+        "instructor": "김윤섭 대표",
+        "dateTime": "2026-11-28T06:00:00.000Z",
+        "exhibitionId": "ace79b34-7796-4a93-8c25-492735e1e93f",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/spc_2026_11_28.png",
+        "id": "4ae32c85-deba-424d-9462-88fd8e4578d8",
+        "deleted": false,
+        "createdAt": "2026-12-27T10:57:22.041Z",
+        "updatedAt": "2026-12-27T10:57:22.041Z"
+      },
+      {
+        "title": "2026년 한국 미술시장 동향 및 전망 & 부동산을 이기는 그림, 세금0원의 기술",
+        "instructor": "이상민 작가",
+        "dateTime": "2026-06-13T06:00:00.000Z",
+        "exhibitionId": "b1e17d2e-ebe1-4ae9-8886-f824513448e4",
+        "imageUrl": "https://raw.githubusercontent.com/youngsungallery/IMG_DB/main/youngsungallery/exh/spc_2026_06_13.png",
+        "id": "d2a2c1d8-34b1-4b9e-a635-f8132d85b3f6",
+        "deleted": false,
+        "createdAt": "2026-12-27T10:56:21.639Z",
+        "updatedAt": "2026-12-27T10:58:31.604Z"
       }
     ]
   }
