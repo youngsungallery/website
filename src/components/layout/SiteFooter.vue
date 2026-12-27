@@ -59,7 +59,7 @@
         </div>
 
         <!-- 관리자 / 사이트 전환 -->
-        <button type="button" class="admin-link" @click="handleAdminClick">
+        <button v-if="desktopAdmin" type="button" class="admin-link" @click="handleAdminClick">
           {{ adminLink.label }}
         </button>
       </div>
@@ -73,6 +73,9 @@
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import { isDesktopAdminDevice } from "@/router";
+
+const desktopAdmin = isDesktopAdminDevice();
 const route = useRoute();
 const router = useRouter();
 
