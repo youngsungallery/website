@@ -5,9 +5,10 @@
 </template>
 <script setup>
 import {ref,onMounted,onBeforeUnmount} from 'vue';
+import {loadOnlineExhibitions} from '@/lib/onlineExhibitions';
 const shows=ref([]),error=ref(false),offset=ref(0);let timer;
 function current(e){return e.works[offset.value%e.works.length]}
-onMounted(async()=>{timer=setInterval(()=>offset.value++,5000);try{const r=await fetch("https://youngsungallery-api.evepoi.workers.dev/api/public/online-exhibitions",{cache:"no-store",credentials:"omit"});if(!r.ok)throw Error("전시 조회 실패");const d=await r.json();if(!Array.isArray(d.shows))throw Error("전시 자료 오류");shows.value=d.shows}catch{error.value=true}});
+onMounted(async()=>{timer=setInterval(()=>offset.value++,5000);try{shows.value=await loadOnlineExhibitions()}catch{error.value=true}});
 onBeforeUnmount(()=>clearInterval(timer));
 </script>
 <style scoped>
