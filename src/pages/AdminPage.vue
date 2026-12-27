@@ -185,7 +185,7 @@ onMounted(refreshDb);
 const cloudMode=ref(false),localDrafts=ref(false),versions=ref(new Map());
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
-const imageCategories={art:"작품",exh:"전시 포스터",exh_poto:"전시 사진",exh_print:"인쇄 자료"};
+const imageCategories={art:"작품",exh:"전시 포스터"};
 const imageRows=ref([]),imageLoaded=ref(false),imageBusy=ref(false),imageError=ref(""),imageQuery=ref(""),imageCategory=ref("all"),imagePage=ref(1),imageCopyMessage=ref("");
 const imageFiltered=computed(()=>imageRows.value.filter(x=>(imageCategory.value==="all"||x.category===imageCategory.value)&&x.path.toLowerCase().includes(imageQuery.value.trim().toLowerCase())));
 const imagePages=computed(()=>Math.max(1,Math.ceil(imageFiltered.value.length/24)));
