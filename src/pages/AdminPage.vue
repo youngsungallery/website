@@ -3,7 +3,7 @@
     <header class="top">
       <div><h1>YOUNGSUN GALLERY</h1><p class="muted">영선갤러리 관리자</p></div>
       <div class="actions">
-        <button :disabled="busy||!!editing" @click="reload">최신 자료 불러오기</button>
+        <button :disabled="busy||!!editing" @click="reload">{{cloudMode?"D1 최신 자료 불러오기":"최신 자료 불러오기"}}</button>
         <button class="primary" :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button>
         <button :disabled="busy" @click="handleLogout">로그아웃</button>
       </div>
@@ -17,7 +17,7 @@
       </div></div>
       <p v-if="dbStatus">{{dbStatus.initialized?'초기화 완료':'초기화 대기'}} · 전시 {{dbStatus.counts.exhibitions}}건 / 특강 {{dbStatus.counts.lectures}}건 / 작품 {{dbStatus.counts.works}}건 · 미반영 변경 {{dbStatus.pendingChanges}}건</p>
       <p v-if="dbMessage" role="status">{{dbMessage}}</p>
-      <p class="muted">최초 이전은 GitHub 원본을 변경하지 않습니다. 기존 편집 기능은 아직 PC 임시 저장 방식입니다.</p>
+      <p class="muted">{{cloudMode?"D1 공동 저장 모드 · GitHub 자동 반영은 준비 중":localDrafts?"기존 PC 미반영 자료 보호 모드 · ZIP 내보내기 후 별도 이전 필요":"기존 PC 자료 확인 중"}}</p>
     </section>
     <div class="admin-shell">
       <aside class="sidebar" aria-label="관리 메뉴">
@@ -84,7 +84,7 @@
       </div>
       <div class="pager"><button :disabled="page<=1" @click="page--">이전</button><span>{{page}} / {{pages}} · {{filtered.length}}건</span><button :disabled="page>=pages" @click="page++">다음</button></div>
     </section>
-    <p class="muted bottom">내보내기 ZIP을 풀어 GitHub의 public/data 폴더에 함께 업로드해 주세요. 전시·특강은 기존 exhibitions.json 형식을 유지합니다. 내보내기 후에도 변경 상태는 GitHub 반영을 확인할 때까지 유지됩니다.</p>
+    <p v-if="!cloudMode" class="muted bottom">내보내기 ZIP을 풀어 GitHub의 public/data 폴더에 함께 업로드해 주세요. 전시·특강은 기존 exhibitions.json 형식을 유지합니다. 내보내기 후에도 변경 상태는 GitHub 반영을 확인할 때까지 유지됩니다.</p>
     <p v-if="state.ready&&state.worksEnvelope===null" class="muted">작품 원본 파일 없음: 이미지 저장소에 있는 작품 파일명으로 신규 자료를 등록할 수 있습니다.</p>
       </main>
     </div>
@@ -106,8 +106,8 @@
             <div class="actions editor-actions">
               <button v-if="editing.status!=='clean'&&editing.status!=='conflict'" type="button" :disabled="busy" @click="revertEditor">변경 취소</button>
               <button v-if="editing.status==='conflict'" type="button" :disabled="busy" @click="revertEditor">GitHub 원본 사용</button>
-              <button v-if="editing.id&&editing.status!=='deleted'" type="button" class="danger" :disabled="busy" @click="deleteEditor">삭제 예정</button>
-              <button class="primary" :disabled="busy" type="submit">{{editing.status==='conflict'?'편집 자료로 해결':'임시 저장'}}</button>
+              <button v-if="editing.id&&editing.status!=='deleted'" type="button" class="danger" :disabled="busy" @click="deleteEditor">{{cloudMode?"삭제":"삭제 예정"}}</button>
+              <button class="primary" :disabled="busy" type="submit">{{editing.status==='conflict'?'편집 자료로 해결':cloudMode?'D1 저장':'임시 저장'}}</button>
             </div>
           </form>
         </section>
@@ -137,13 +137,13 @@ async function checkApi(){
   }catch{apiStatus.value="API 연결 실패";}
 }
 const dbStatus=ref(null),dbBusy=ref(false),dbMessage=ref("");
-async function dbRequest(path,method="GET"){
+async function dbRequest(path,method="GET",body){
   const token=sessionStorage.getItem("youngsun.admin.google.idToken");
   if(!token)throw Error("다시 로그인해 주세요.");
   const response=await fetch("https://youngsungallery-api.evepoi.workers.dev"+path,{
-    method,headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store",redirect:"error"
+    method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),credentials:"omit",cache:"no-store",redirect:"error"
   });
-  if(!response.ok)throw Error("API HTTP "+response.status);
+  if(!response.ok)throw Error(response.status===409?"다른 PC에서 변경되었습니다. 닫고 최신 자료를 다시 불러와 주세요.":"API HTTP "+response.status);
   return response.json();
 }
 async function refreshDb(){
@@ -165,6 +165,7 @@ async function importDb(){
 }
 onMounted(checkApi);
 onMounted(refreshDb);
+const cloudMode=ref(false),localDrafts=ref(false),versions=ref(new Map());
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
 function recentSchedule(k){return rowsFor(state.value,k).filter(r=>r.status!=="deleted").sort((a,b)=>String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||""))).slice(0,4)}
@@ -197,6 +198,13 @@ function detail(v){
 function notice(text,error=false){message.value=text;isError.value=error}
 async function saveState(next){state.value=await persist(next,state.value.revision)}
 async function refreshOriginal(){
+  if(cloudMode.value){
+    const [data,meta]=await Promise.all([dbRequest("/api/records"),dbRequest("/api/envelopes")]);
+    const next=initial(),v=new Map();
+    for(const row of data.records){if(!kinds.includes(row.kind)||!row.id||["__proto__","constructor","prototype"].includes(row.id))throw Error("자료 ID 오류");next.base[row.kind][row.id]=row.data;v.set(JSON.stringify([row.kind,row.id]),row.version);}
+    next.envelope=meta.envelope;next.worksEnvelope=meta.worksEnvelope;next.ready=true;state.value=next;versions.value=v;storageOK.value=true;
+    notice("D1 자료 불러오기 완료 · 전시 "+counts.value.exhibitions.registered+"건 / 특강 "+counts.value.lectures.registered+"건 / 작품 "+counts.value.works.registered+"건");return;
+  }
   const next=reconcile(state.value,await fetchOriginal());
   if(storageOK.value)await saveState(next);
   else state.value=next;
@@ -204,12 +212,13 @@ async function refreshOriginal(){
 }
 async function reload(){
   if(busy.value||editing.value)return;
-  busy.value=true;notice("GitHub 원본을 불러오는 중…");
-  try{await refreshOriginal()}catch(e){notice("원본 조회 또는 저장 실패: "+e.message+(state.value.ready?" · 기존 자료 표시 중":""),true)}
+  busy.value=true;notice(cloudMode.value?"D1 자료를 불러오는 중…":"GitHub 원본을 불러오는 중…");
+  try{await refreshOriginal()}catch(e){if(cloudMode.value)storageOK.value=false;notice("원본 조회 또는 저장 실패: "+e.message+(state.value.ready?" · 기존 자료 표시 중":""),true)}
   finally{busy.value=false}
 }
 onMounted(async()=>{
-  try{state.value=await restore();storageOK.value=true}catch(e){notice("임시 저장소를 사용할 수 없습니다. "+e.message,true)}
+  try{state.value=await restore();storageOK.value=true;localDrafts.value=hasChanges(state.value)}catch(e){notice("기존 임시 저장소 확인 실패: "+e.message,true);busy.value=false;return;}
+  if(!localDrafts.value){cloudMode.value=true;storageOK.value=false;}
   busy.value=false;await reload();
 });
 function fieldValue(item,key,type){
@@ -243,10 +252,18 @@ const diffText=computed(()=>{
 function openEditor(row){
   if(busy.value||!storageOK.value||!state.value.ready)return;
   const item=row?copy(row.item):{};
-  editing.value={kind:active.value,id:row?.id||null,item,status:row?.status||"clean"};
+  editing.value={kind:active.value,id:row?.id||null,item,status:row?.status||"clean",version:row?versions.value.get(JSON.stringify([active.value,row.id])):null};
   form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";
 }
 function closeEditor(){editing.value=null;editorError.value=""}
+async function saveCloud(method,body){
+  busy.value=true;editorError.value="";
+  try{await dbRequest("/api/records",method,body);}
+  catch(e){editorError.value=e.message;busy.value=false;return;}
+  closeEditor();
+  try{await refreshOriginal();notice("D1 저장 완료");}catch(e){storageOK.value=false;notice("D1 저장 완료 · 목록 재조회 실패: "+e.message,true);}
+  busy.value=false;await refreshDb();
+}
 async function applyEditor(next){
   busy.value=true;editorError.value="";
   try{await saveState(next);notice("변경사항 임시 저장 완료");closeEditor()}
@@ -278,12 +295,14 @@ async function saveEditor(){
     item.id=id||crypto.randomUUID();
     if(!id){item.deleted=false;item.createdAt=new Date().toISOString()}
     if(!same(item,before))item.updatedAt=new Date().toISOString();
+    if(cloudMode.value){if(id&&same(item,before)){closeEditor();return;}await saveCloud(id?"PUT":"POST",{kind,id:item.id,version:editing.value.version,data:item});return;}
     await applyEditor(editRecord(state.value,kind,item.id,item));
   }catch(e){editorError.value=e.message}
 }
 async function deleteEditor(){
   if(!editing.value||busy.value)return;
-  if(!window.confirm("이 자료를 삭제 예정으로 표시할까요?"))return;
+  if(!window.confirm(cloudMode.value?"이 자료를 D1에서 삭제 처리할까요?":"이 자료를 삭제 예정으로 표시할까요?"))return;
+  if(cloudMode.value){const {kind,id,version}=editing.value;await saveCloud("DELETE",{kind,id,version});return;}
   await applyEditor(editRecord(state.value,editing.value.kind,editing.value.id,null));
 }
 async function revertEditor(){
