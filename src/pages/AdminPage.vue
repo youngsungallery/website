@@ -121,7 +121,7 @@
             <div class="formgrid">
               <label v-for="field in schemas[editing.kind]" :key="field[0]">{{field[1]}}
                 <select v-if="field[2]==='exhibition'" v-model="form[field[0]]"><option value="">연결 없음</option><option v-for="ex in exhibitionOptions" :key="ex.id" :value="ex.id">{{ex.item.title}}</option></select>
-                <div v-else-if="editing.kind==='exhibitions'&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
+                <div v-else-if="['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
               </label>
               <div v-if="previewImage" class="image-preview"><img :src="previewImage" alt="이미지 미리보기" referrerpolicy="no-referrer"/></div>
             </div>
@@ -364,13 +364,13 @@ const diffText=computed(()=>{
   if(ch.conflict)diff.push("현재 GitHub 원본: "+JSON.stringify(state.value.base[editing.value.kind][editing.value.id]??null,null,2));
   return diff.join("\n");
 });
-function posterUsed(name,id,rows=rowsFor(state.value,"exhibitions")){return rows.some(r=>r.id!==id&&r.status!=="deleted"&&fileName(r.item)===name)}
-const availablePosters=computed(()=>imageRows.value.filter(img=>img.category==="exh"&&img.path.split("/").length===3&&/\.png$/i.test(img.name)&&!posterUsed(img.name,editing.value?.id)));
+function posterUsed(name,id,rows=rowsFor(state.value,editing.value?.kind||"exhibitions")){return rows.some(r=>r.id!==id&&r.status!=="deleted"&&fileName(r.item)===name)}
+const availablePosters=computed(()=>imageRows.value.filter(img=>img.category===(editing.value?.kind==="lectures"?"spc":"exh")&&img.path.split("/").length===3&&/\.png$/i.test(img.name)&&!posterUsed(img.name,editing.value?.id)));
 function openEditor(row){
   if(busy.value||!storageOK.value||!state.value.ready)return;
   const item=row?copy(row.item):{};
   editing.value={kind:active.value,id:row?.id||null,item,status:row?.status||"clean",version:row?versions.value.get(JSON.stringify([active.value,row.id])):null};
-  form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";if(active.value==="exhibitions")loadImages();
+  form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";if(["exhibitions","lectures"].includes(active.value))loadImages();
 }
 function closeEditor(){editing.value=null;editorError.value=""}
 async function saveCloud(method,body){
@@ -406,12 +406,12 @@ async function saveEditor(){
       if(type==="date"||type==="datetime-local")item[key]=value?new Date(value+(type==="date"?"T00:00:00":"")+"+09:00").toISOString():null;
       else item[key]=value;
     }
-    if(kind==="exhibitions"){
+    if(["exhibitions","lectures"].includes(kind)){
       const name=String(form.value.imageFileName||"").trim();
-      if(!name)throw Error("전시 포스터를 선택해 주세요.");
-      if(posterUsed(name,id))throw Error("이미 다른 전시에 연결된 포스터입니다.");
+      if(!name)throw Error("포스터를 선택해 주세요.");
+      if(posterUsed(name,id))throw Error("이미 다른 자료에 연결된 포스터입니다.");
       if(name!==fileName(before)&&!availablePosters.value.some(img=>img.name===name))throw Error("포스터 목록에서 이미지를 선택해 주세요.");
-      if(cloudMode.value){const latest=await dbRequest("/api/records?kind=exhibitions");if(latest.records.some(r=>r.id!==id&&fileName(r.data)===name))throw Error("다른 전시에 이미 연결된 포스터입니다. 목록을 새로고침해 주세요.");}
+      if(cloudMode.value){const latest=await dbRequest("/api/records?kind="+kind);if(latest.records.some(r=>r.id!==id&&fileName(r.data)===name))throw Error("다른 자료에 이미 연결된 포스터입니다. 목록을 새로고침해 주세요.");}
     }
     if(!String(item.title||"").trim())throw Error("자료명을 입력해 주세요.");
     if(kind==="exhibitions"&&(!item.startDate||(item.endDate&&Date.parse(item.endDate)<Date.parse(item.startDate))))throw Error("전시 기간을 확인해 주세요.");
