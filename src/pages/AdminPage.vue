@@ -5,7 +5,6 @@
         <p class="nav-caption">운영 관리</p>
         <button :class="{selected:view==='dashboard'}" :disabled="!!editing" @click="view='dashboard'">대시보드</button>
         <button v-for="k in kinds" :key="k" :class="{selected:view==='records'&&active===k}" :disabled="busy||!!editing" @click="selectKind(k)">{{labels[k]}} 관리</button>
-        <button v-for="name in ['작가 관리','문의 관리']" :key="name" :class="{selected:view===name}" :disabled="!!editing" @click="view=name">{{name}}</button>
         <p class="nav-caption">데이터 관리</p>
         <button :class="{selected:view==='images'}" :disabled="!!editing" @click="view='images'">이미지 DB</button>
         <button :class="{selected:view==='데이터 관리'}" :disabled="!!editing" @click="view='데이터 관리'">데이터 관리</button>
