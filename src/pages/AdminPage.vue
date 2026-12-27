@@ -50,10 +50,10 @@
           <div class="toolbar image-toolbar"><h2>이미지 DB 자료실</h2><button :disabled="imageBusy" @click="loadImages">{{imageBusy?'불러오는 중':'목록 새로고침'}}</button></div>
           <form class="image-upload" @submit.prevent="uploadImage">
             <div><strong>이미지 등록</strong><p class="muted">등록 즉시 IMG_DB에 커밋 · 최대 8MB</p></div>
-            <select v-model="uploadCategory" :disabled="uploadBusy" aria-label="등록 분류" @change="resetUpload"><option value="art">작품 이미지</option><option value="exh">전시 포스터</option></select>
-            <input ref="uploadInput" type="file" :accept="uploadCategory==='art'?'.png':'.png,.jpg,.jpeg,.webp'" :disabled="uploadBusy" @change="selectUpload" aria-label="등록할 이미지"/>
+            <select v-model="uploadCategory" :disabled="uploadBusy" aria-label="등록 분류" @change="resetUpload"><option value="art">작품 이미지</option><option value="exh_main">일반 전시 포스터</option><option value="spc">특강 포스터</option></select><label v-if="uploadCategory!=='art'">{{uploadCategory==="spc"?"특강 날짜":"전시 시작일"}} <input type="date" v-model="uploadDate" required :disabled="uploadBusy"/></label>
+            <input ref="uploadInput" type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy" @change="selectUpload" aria-label="등록할 이미지"/>
             <button class="primary" type="submit" :disabled="uploadBusy||imageBusy||!uploadFile">{{uploadBusy?'등록 및 커밋 중…':'이미지 등록'}}</button>
-            <p class="muted upload-hint">{{uploadCategory==='art'?'파일명: YS숫자.png · 기존 번호 중복 불가':'PNG, JPG, WEBP · 기존 파일명 중복 불가'}}</p>
+            <p class="muted upload-hint">{{uploadCategory==='art'?'YS 다음 번호 자동 부여':uploadDate?uploadCategory+'_'+uploadDate.replace(/-/g,'_')+'.png':'날짜를 선택해 주세요'}}</p>
             <p v-if="uploadMessage" :class="{'upload-error':uploadError}" class="upload-hint" role="status">{{uploadMessage}}</p>
           </form>
           <p class="muted">GitHub IMG_DB · 영선갤러리 이미지 {{imageLoaded?imageRows.length+'건':''}}</p>
@@ -194,6 +194,7 @@ const cloudMode=ref(false),localDrafts=ref(false),versions=ref(new Map());
 const state=ref(initial()),active=ref(kinds.includes(route.query.section)?route.query.section:"exhibitions");
 const view=ref(kinds.includes(route.query.section)?"records":"dashboard");
 const imageCategories={art:"작품",exh:"전시 포스터"};
+const uploadDate=ref("");
 const uploadCategory=ref("art"),uploadInput=ref(null),uploadFile=ref(null),uploadBusy=ref(false),uploadMessage=ref(""),uploadError=ref(false);
 function resetUpload(){uploadFile.value=null;if(uploadInput.value)uploadInput.value.value="";uploadMessage.value="";uploadError.value=false}
 function selectUpload(event){uploadFile.value=event.target.files?.[0]||null;uploadMessage.value="";uploadError.value=false}
@@ -201,23 +202,33 @@ async function uploadImage(){
   if(uploadBusy.value||imageBusy.value||!uploadFile.value)return;
   const file=uploadFile.value,category=uploadCategory.value;
   uploadError.value=false;uploadMessage.value="";
-  if(!file.size||file.size>8*1024*1024||(category==="art"?!/^YS[0-9]+\.png$/.test(file.name):!/^[\p{L}\p{N}_ .()-]+\.(png|jpe?g|webp)$/iu.test(file.name))||file.name.length>180||file.name.startsWith(".")||file.name.includes("..")){
-    uploadError.value=true;uploadMessage.value="파일명, 형식 또는 크기(최대 8MB)를 확인해 주세요.";return;
+  if(!file.size||file.size>8*1024*1024||! /\.(png|jpe?g|webp)$/i.test(file.name)||(category!=="art"&&!uploadDate.value)){
+    uploadError.value=true;uploadMessage.value="이미지 형식, 날짜 또는 크기(최대 8MB)를 확인해 주세요.";return;
   }
   const token=sessionStorage.getItem("youngsun.admin.google.idToken");
   if(!token){uploadError.value=true;uploadMessage.value="다시 로그인해 주세요.";return}
   uploadBusy.value=true;
   try{
-    const body=new FormData();body.append("category",category);body.append("file",file);
+    const bitmap=await createImageBitmap(file);
+    let png;
+    try{
+      if(bitmap.width*bitmap.height>40000000)throw Error("이미지 해상도가 너무 큽니다.");
+      const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
+      canvas.getContext("2d").drawImage(bitmap,0,0);
+      png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    }finally{bitmap.close()}
+    if(!png||png.size>8*1024*1024)throw Error("PNG 변환 후 최대 8MB를 초과했습니다.");
+    const body=new FormData();body.append("category",category);body.append("date",uploadDate.value);body.append("file",png,"upload.png");
     const response=await fetch("https://youngsungallery-api.evepoi.workers.dev/api/images",{method:"POST",headers:{Authorization:"Bearer "+token},body,credentials:"omit",cache:"no-store",redirect:"error"});
     const result=await response.json();
     if(!response.ok||!result.success)throw Error(response.status===409?"중복 파일 또는 GitHub 등록 충돌입니다.":response.status===401?"로그인이 만료되었습니다. 다시 로그인해 주세요.":result.error||"이미지 등록 실패");
     resetUpload();
-    uploadMessage.value=file.name+" 등록 완료 · 커밋 "+result.commitSha.slice(0,7);
-    imageCategory.value=category;imageQuery.value=file.name;imagePage.value=1;
+    const savedName=result.path.split("/").pop(),savedCategory=category==="art"?"art":"exh";
+    uploadMessage.value=savedName+" 등록 완료 · 커밋 "+result.commitSha.slice(0,7);
+    imageCategory.value=savedCategory;imageQuery.value=savedName;imagePage.value=1;
     await loadImages();
     if(!imageRows.value.some(x=>x.path===result.path)){
-      imageRows.value=[...imageRows.value,{path:result.path,name:file.name,category,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+result.path.split("/").map(encodeURIComponent).join("/")}].sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
+      imageRows.value=[...imageRows.value,{path:result.path,name:savedName,category:savedCategory,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+result.path.split("/").map(encodeURIComponent).join("/")}].sort((a,b)=>a.path.localeCompare(b.path,"ko",{numeric:true}));
       imageLoaded.value=true;
     }
   }catch(e){uploadError.value=true;uploadMessage.value=e.message||"등록 실패"}finally{uploadBusy.value=false}
