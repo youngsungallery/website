@@ -415,6 +415,7 @@ async function saveEditor(){
   if(kind==="lectures")matchLectureExhibition();
   try{
     for(const [key,,type] of schemas[kind]){
+      if(kind==="works"&&["code","imageFileName"].includes(key))continue;
       const value=String(form.value[key]??"").trim();
       if(key==="imageFileName"){
         if(/[\\/]/.test(value))throw Error("이미지 파일명만 입력해 주세요.");
