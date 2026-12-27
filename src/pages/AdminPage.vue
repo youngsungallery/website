@@ -119,7 +119,7 @@
           <div class="top"><h2>{{labels[editing.kind]}} {{editing.id?'자료 수정':'신규 등록'}}</h2><button :disabled="busy" @click="closeEditor">닫기</button></div>
           <form @submit.prevent="saveEditor">
             <div class="formgrid">
-              <label v-for="field in schemas[editing.kind]" :key="field[0]">{{field[1]}}
+              <label v-for="field in schemas[editing.kind]" :key="field[0]" :class="{'poster-field':['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'}">{{field[1]}}
                 <select v-if="field[2]==='exhibition'" v-model="form[field[0]]"><option value="">연결 없음</option><option v-for="ex in exhibitionOptions" :key="ex.id" :value="ex.id">{{ex.item.title}}</option></select>
                 <div v-else-if="['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
               </label>
@@ -289,8 +289,8 @@ const query=ref(""),filter=ref("all"),page=ref(1),perPage=12;
 const editing=ref(null),form=ref({}),editorError=ref("");
 const statuses={clean:"등록 완료",new:"신규",modified:"수정",deleted:"삭제 예정",conflict:"충돌"};
 const schemas={
-  exhibitions:[["title","전시명"],["artistName","작가"],["cardName","전시 구분"],["startDate","시작일","date"],["endDate","종료일","date"],["imageFileName","포스터 파일명"]],
-  lectures:[["title","특강명"],["instructor","강사"],["dateTime","특강 일시","datetime-local"],["exhibitionId","연결 전시","exhibition"],["imageFileName","포스터 파일명"]],
+  exhibitions:[["title","전시명"],["artistName","작가"],["cardName","전시 구분"],["startDate","시작일","date"],["endDate","종료일","date"],["imageFileName","포스터 선택"]],
+  lectures:[["title","특강명"],["instructor","강사"],["dateTime","특강 일시","datetime-local"],["exhibitionId","연결 전시","exhibition"],["imageFileName","포스터 선택"]],
   works:[["title","작품명"],["artist","작가"],["imageFileName","작품 이미지 파일명"],["year","제작 연도"],["medium","재료"],["size","규격"]],
 };
 const counts=computed(()=>Object.fromEntries(kinds.map(k=>[k,statsFor(state.value,k)])));
@@ -364,7 +364,8 @@ const diffText=computed(()=>{
   if(ch.conflict)diff.push("현재 GitHub 원본: "+JSON.stringify(state.value.base[editing.value.kind][editing.value.id]??null,null,2));
   return diff.join("\n");
 });
-function posterUsed(name,id,rows=rowsFor(state.value,editing.value?.kind||"exhibitions")){return rows.some(r=>r.id!==id&&r.status!=="deleted"&&fileName(r.item)===name)}
+function commonPoster(name){return /exh_main_/i.test(name)&&!/^exh_main_\d{4}_\d{2}_\d{2}\.png$/i.test(name)}
+function posterUsed(name,id,rows=rowsFor(state.value,editing.value?.kind||"exhibitions")){if(editing.value?.kind==="exhibitions"&&commonPoster(name))return false;return rows.some(r=>r.id!==id&&r.status!=="deleted"&&fileName(r.item)===name)}
 const availablePosters=computed(()=>imageRows.value.filter(img=>(editing.value?.kind==="lectures"?img.category==="spc":img.path.split("/")[1]==="exh"&&/exh_main_/i.test(img.name))&&img.path.split("/").length===3&&/\.png$/i.test(img.name)&&!posterUsed(img.name,editing.value?.id)));
 function openEditor(row){
   if(busy.value||!storageOK.value||!state.value.ready)return;
@@ -411,7 +412,7 @@ async function saveEditor(){
       if(!name)throw Error("포스터를 선택해 주세요.");
       if(posterUsed(name,id))throw Error("이미 다른 자료에 연결된 포스터입니다.");
       if(name!==fileName(before)&&!availablePosters.value.some(img=>img.name===name))throw Error("포스터 목록에서 이미지를 선택해 주세요.");
-      if(cloudMode.value){const latest=await dbRequest("/api/records?kind="+kind);if(latest.records.some(r=>r.id!==id&&fileName(r.data)===name))throw Error("다른 자료에 이미 연결된 포스터입니다. 목록을 새로고침해 주세요.");}
+      if(cloudMode.value){const latest=await dbRequest("/api/records?kind="+kind);if(!(kind==="exhibitions"&&commonPoster(name))&&latest.records.some(r=>r.id!==id&&fileName(r.data)===name))throw Error("다른 자료에 이미 연결된 포스터입니다. 목록을 새로고침해 주세요.");}
     }
     if(!String(item.title||"").trim())throw Error("자료명을 입력해 주세요.");
     if(kind==="exhibitions"&&(!item.startDate||(item.endDate&&Date.parse(item.endDate)<Date.parse(item.startDate))))throw Error("전시 기간을 확인해 주세요.");
@@ -533,4 +534,5 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .image-upload{display:grid;grid-template-columns:minmax(160px,240px) minmax(0,1fr);align-items:start;gap:20px}.image-upload .upload-preview{min-width:0;height:240px;display:flex;align-items:center;justify-content:center;background:#eceee8;border:1px solid #e0e3db;border-radius:8px;overflow:hidden;color:#68756b;font-size:13px}.upload-preview img{width:100%;height:100%;object-fit:contain}.image-upload .upload-fields{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:10px}.upload-fields .preview-meta{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.preview-meta small{color:#68756b}@media(max-width:760px){.image-upload{grid-template-columns:1fr}}
 .image-category-menu{display:flex;gap:8px;align-items:center}.image-category-menu button{min-width:80px;padding:9px 16px;border:1px solid #dce2d9;background:#fff;color:#263b32;border-radius:6px;font-weight:600}.image-category-menu button.selected{background:#263b32;color:#fff;border-color:#263b32}
 .poster-picker{display:flex;flex-direction:column;gap:8px}.poster-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:280px;overflow:auto}.poster-options button{min-width:0;padding:5px;border:1px solid #ddd;background:white;border-radius:5px}.poster-options button.selected{border:2px solid #263b32;background:#e4eee5}.poster-options img{width:100%;height:100px;object-fit:contain}.poster-options small{display:block;overflow-wrap:anywhere;font-size:10px}
+.formgrid .poster-field{grid-column:1/-1;min-width:0}.poster-field .poster-options{grid-template-columns:repeat(auto-fill,minmax(105px,1fr));width:100%;max-height:320px}.poster-field .poster-picker{width:100%}
 </style>
