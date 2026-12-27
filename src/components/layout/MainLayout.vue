@@ -6,7 +6,6 @@
 
         <nav class="menu">
           <RouterLink class="menu-item" to="/exhibitions">전시</RouterLink>
-          <RouterLink class="menu-item" to="/works">작품</RouterLink>
         </nav>
       </div>
     </header>
