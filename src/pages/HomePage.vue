@@ -21,7 +21,7 @@
         <div class="hero-meta">
           <div class="meta-card">
             <h2 class="ex-title">
-              {{ heroExhibition?.title || "현재 전시 제목" }}
+              {{ heroExhibition?.title || (loadError?"전시 정보를 불러오지 못했습니다.":"등록된 진행·예정 전시가 없습니다.") }}
             </h2>
 
             <!-- 전시는 날짜만 -->
@@ -36,6 +36,7 @@
             </div>
 
           </div>
+          <section v-if="heroLectures.length" class="hero-lectures"><h3>연계 특강</h3><article v-for="lec in heroLectures" :key="lec.id" class="lecture-card"><img v-if="lec.imageUrl" :src="lec.imageUrl" :alt="lec.title" loading="lazy"/><div><strong>{{lec.title}}</strong><p>{{lec.instructor}}</p><p>{{lectureDate(lec.dateTime)}}</p></div></article></section>
         </div>
       </div>
     </section>
@@ -46,20 +47,32 @@
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { formatDuration } from "@/lib/timeCountdown";
 
-const heroExhibition = ref(null);
+const exhibitions=ref([]),lectures=ref([]),loadError=ref(false);
 const nowMs = ref(Date.now());
 let tick = null;
+const dateFormat=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
+function day(v){if(!v)return "";const d=new Date(v);return Number.isFinite(d.getTime())?dateFormat.format(d):""}
+const heroExhibition=computed(()=>{
+  const today=day(nowMs.value), rows=exhibitions.value.filter(e=>day(e.startDate));
+  return rows.filter(e=>day(e.startDate)<=today&&(!day(e.endDate)||day(e.endDate)>=today)).sort((a,b)=>day(b.startDate).localeCompare(day(a.startDate)))[0]||rows.filter(e=>day(e.startDate)>today).sort((a,b)=>day(a.startDate).localeCompare(day(b.startDate)))[0]||null;
+});
+const heroLectures=computed(()=>{const e=heroExhibition.value;if(!e)return [];return lectures.value.filter(l=>{const d=day(l.dateTime);return d&&d>=day(e.startDate)&&(!day(e.endDate)||d<=day(e.endDate))}).sort((a,b)=>String(a.dateTime).localeCompare(String(b.dateTime)))});
+const lectureTime=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",dateStyle:"medium",timeStyle:"short"});
+function lectureDate(v){const d=new Date(v);return Number.isFinite(d.getTime())?lectureTime.format(d):""}
+
 
 onMounted(async () => {
   tick = setInterval(() => {
     nowMs.value = Date.now();
   }, 1000);
   try {
-    const response = await fetch(import.meta.env.BASE_URL + "data/home.json");
+    const response = await fetch(import.meta.env.BASE_URL + "data/exhibitions.json",{cache:"no-cache"});
     if (!response.ok) throw new Error("Home data request failed");
-    heroExhibition.value = await response.json();
+    const {data}=await response.json();
+    exhibitions.value=data.exhibitions.filter(e=>!e.deleted);
+    lectures.value=data.lectures.filter(l=>!l.deleted);
   } catch (error) {
-    console.error("Home exhibition data:", error);
+    loadError.value=true;console.error("Home exhibition data:", error);
   }
 });
 
@@ -71,19 +84,19 @@ onBeforeUnmount(() => {
 const heroPeriod = computed(() => {
   const ex = heroExhibition.value;
   if (!ex) return "";
-  return [ex.startDate, ex.endDate].map((date) => date.replaceAll("-", ".")).join(" – ");
+  return [day(ex.startDate).replaceAll("-", "."),day(ex.endDate).replaceAll("-", ".")||"상설"].join(" – ");
 });
 
 const currentTimer = computed(() => {
   const ex = heroExhibition.value;
   const inactive = { active: false, label: "", text: "" };
   if (!ex) return inactive;
-  const start = Date.parse(ex.startDate + "T00:00:00+09:00");
-  const end = Date.parse(ex.endDate + "T23:59:59.999+09:00");
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return inactive;
+  const start = Date.parse(day(ex.startDate) + "T00:00:00+09:00");
+  const end = ex.endDate?Date.parse(day(ex.endDate) + "T23:59:59.999+09:00"):Infinity;
+  if (!Number.isFinite(start) || Number.isNaN(end)) return inactive;
   const upcoming = nowMs.value < start;
   const remaining = (upcoming ? start : end) - nowMs.value;
-  if (remaining <= 0) return inactive;
+  if (!Number.isFinite(remaining)||remaining <= 0) return inactive;
   return {
     active: true,
     label: upcoming ? "전시 시작까지" : "전시 마감까지",
@@ -165,4 +178,5 @@ const currentTimer = computed(() => {
   font-variant-numeric: tabular-nums;
 }
 
+.hero-lectures{margin-top:18px}.lecture-card{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid #eee}.lecture-card img{width:85px;object-fit:contain;align-self:flex-start}.lecture-card p{font-size:13px;color:#555;margin:5px 0}
 </style>
