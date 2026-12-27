@@ -299,7 +299,7 @@ const counts=computed(()=>Object.fromEntries(kinds.map(k=>[k,statsFor(state.valu
 const canExport=computed(()=>state.value.ready&&storageOK.value&&hasChanges(state.value)&&!hasConflicts(state.value));
 const filtered=computed(()=>{
   const q=query.value.trim().toLowerCase(),k=active.value;
-  return rowsFor(state.value,k).filter(x=>(filter.value==="all"||filter.value===x.status)&&(!q||JSON.stringify(x.item).toLowerCase().includes(q))).sort((a,b)=>k==="works"?String(a.item.imageFileName||a.item.title).localeCompare(String(b.item.imageFileName||b.item.title),"ko",{numeric:true}):String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||"")));
+  return rowsFor(state.value,k).filter(x=>(filter.value==="all"||filter.value===x.status)&&(!q||JSON.stringify(x.item).toLowerCase().includes(q))).sort((a,b)=>k==="works"?String(b.item.code??b.item.imageFileName??b.id).localeCompare(String(a.item.code??a.item.imageFileName??a.id),"ko",{numeric:true}):String(b.item.startDate||b.item.dateTime||"").localeCompare(String(a.item.startDate||a.item.dateTime||"")));
 });
 const pages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/perPage)));
 const visibleRows=computed(()=>filtered.value.slice((page.value-1)*perPage,page.value*perPage));
