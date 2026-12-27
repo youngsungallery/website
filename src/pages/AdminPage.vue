@@ -255,7 +255,7 @@ async function loadImages(){
 async function mutateImage(img,method,file){
   if(uploadBusy.value||imageBusy.value)return;
   if(!img.sha){imageCopyMessage.value="목록을 새로고침해 주세요.";return}
-  if(!window.confirm(img.name+(method==="DELETE"?" 삭제하시겠습니까?":" 이미지를 교체하시겠습니까?")))return;
+  if(!window.confirm(img.name+(method==="DELETE"?" 삭제하시겠습니까? GitHub에 즉시 반영됩니다.":" 이미지를 교체하시겠습니까? 기존 파일명은 유지됩니다.")))return;
   uploadBusy.value=true;imageCopyMessage.value="";
   try{
     const token=sessionStorage.getItem("youngsun.admin.google.idToken");if(!token)throw Error("다시 로그인해 주세요.");
@@ -267,7 +267,7 @@ async function mutateImage(img,method,file){
       if(!png||png.size>8*1024*1024)throw Error("PNG 변환 후 최대 8MB 초과");body.append("file",png,"upload.png");
     }
     const response=await fetch("https://youngsungallery-api.evepoi.workers.dev/api/images",{method,headers:{Authorization:"Bearer "+token},body,credentials:"omit",cache:"no-store",redirect:"error"});
-    const result=await response.json();if(!response.ok||!result.success)throw Error(result.error||"이미지 변경 실패");
+    const result=await response.json();if(!response.ok||!result.success)throw Error(response.status===409?"사용 중인 이미지이거나 변경 충돌입니다. 자료 및 목록을 확인해 주세요.":result.error||"이미지 변경 실패");
     if(method==="DELETE")imageRows.value=imageRows.value.filter(x=>x.path!==img.path);
     else imageRows.value=imageRows.value.map(x=>x.path===img.path?{...x,sha:result.sha,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+img.path.split("/").map(encodeURIComponent).join("/")}:x);
     imageCopyMessage.value=img.name+" "+(method==="DELETE"?"삭제":"교체")+" 완료 · "+result.commitSha.slice(0,7);
