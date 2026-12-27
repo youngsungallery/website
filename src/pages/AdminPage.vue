@@ -1,15 +1,20 @@
 <template>
   <section class="manager">
-    <header class="top">
-      <div class="brand"><span class="brand-mark">YG</span><div><h1>YOUNGSUN GALLERY</h1><p class="muted">ADMIN STUDIO · 영선갤러리</p></div></div>
-      <div class="actions">
-        <button :disabled="busy||!!editing" @click="reload">{{cloudMode?"D1 최신 자료 불러오기":"최신 자료 불러오기"}}</button>
-        <button v-if="!cloudMode" class="primary" :disabled="busy||!!editing||!canExport" @click="download">변경 자료 내보내기</button>
-        <button :disabled="busy" @click="handleLogout">로그아웃</button>
+    <section class="status-bar" aria-label="운영 상태">
+      <div class="status-info">
+        <div class="status-items">
+          <span class="health"><i :class="{ok:apiStatus==='인증 완료'}"></i>API {{apiStatus}}</span>
+          <span class="health"><i :class="{ok:dbStatus?.initialized&&!dbMessage}"></i>{{dbMessage?'D1 확인 실패':dbStatus?.initialized?'D1 연결 완료':'D1 상태 확인 중'}}</span>
+          <span class="pending" :class="{waiting:dbStatus?.pendingChanges>0}">미반영 {{dbStatus?.pendingChanges??'—'}}건</span>
+        </div>
+        <p class="status-message" :class="{error:isError}" role="status">{{message}}</p>
       </div>
-    </header>
-    <p class="notice" :class="{error: isError}" role="status">{{ message }}</p>
-    <div class="connection-strip"><span class="connection-dot" :class="{online:apiStatus==='인증 완료'}"></span><span>API {{apiStatus}}</span><span class="strip-separator"></span><span>{{dbStatus?.initialized?'D1 연결 완료':'D1 상태 확인'}}</span><span class="strip-separator"></span><span>미반영 {{dbStatus?.pendingChanges??'—'}}건</span><button :disabled="dbBusy" @click="refreshDb">상태 확인</button></div>
+      <div class="status-actions">
+        <button :disabled="dbBusy" @click="checkApi();refreshDb()">상태 확인</button>
+        <button class="primary" :disabled="busy||!!editing" @click="reload"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>{{busy?'불러오는 중':'자료 새로고침'}}</button>
+        <button v-if="!cloudMode" :disabled="busy||!!editing||!canExport" @click="download">ZIP 내보내기</button>
+      </div>
+    </section>
     <div class="admin-shell">
       <aside class="sidebar" aria-label="관리 메뉴">
         <p class="nav-caption">운영 관리</p>
@@ -394,4 +399,7 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 @media(max-width:1200px){.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.manager{padding:14px}.admin-shell{grid-template-columns:145px minmax(0,1fr);gap:14px}.sidebar{padding:10px 7px}.workspace{padding:0}.toolbar{padding:14px}.schedule-row{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.manager button,.ys-editor button{transition:none}}
+
+.status-bar{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid #e4e6df;border-radius:10px;padding:12px 16px;margin:0 0 20px}
+.status-info{min-width:0;flex:1}.status-items{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:12px;color:#42564a}.health{display:inline-flex;align-items:center;gap:6px}.health i{width:7px;height:7px;border-radius:50%;background:#b78c47}.health i.ok{background:#47825b}.pending{font-variant-numeric:tabular-nums;color:#66736a;border-left:1px solid #e4e6df;padding-left:14px}.pending.waiting{color:#9b641a}.status-message{margin:5px 0 0;color:#748078;font-size:11px;overflow-wrap:anywhere}.status-message.error{color:#a33333}.status-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.status-actions button{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:8px 12px;white-space:nowrap}.manager{padding-top:4px}
 </style>
