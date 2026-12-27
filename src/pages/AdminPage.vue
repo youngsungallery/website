@@ -121,7 +121,7 @@
             <div class="formgrid">
               <label v-for="field in schemas[editing.kind]" :key="field[0]">{{field[1]}}
                 <select v-if="field[2]==='exhibition'" v-model="form[field[0]]"><option value="">연결 없음</option><option v-for="ex in exhibitionOptions" :key="ex.id" :value="ex.id">{{ex.item.title}}</option></select>
-                <input v-else v-model="form[field[0]]" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
+                <div v-else-if="editing.kind==='exhibitions'&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
               </label>
               <div v-if="previewImage" class="image-preview"><img :src="previewImage" alt="이미지 미리보기" referrerpolicy="no-referrer"/></div>
             </div>
@@ -364,11 +364,13 @@ const diffText=computed(()=>{
   if(ch.conflict)diff.push("현재 GitHub 원본: "+JSON.stringify(state.value.base[editing.value.kind][editing.value.id]??null,null,2));
   return diff.join("\n");
 });
+function posterUsed(name,id,rows=rowsFor(state.value,"exhibitions")){return rows.some(r=>r.id!==id&&r.status!=="deleted"&&fileName(r.item)===name)}
+const availablePosters=computed(()=>imageRows.value.filter(img=>img.category==="exh"&&img.path.split("/").length===3&&/\.png$/i.test(img.name)&&!posterUsed(img.name,editing.value?.id)));
 function openEditor(row){
   if(busy.value||!storageOK.value||!state.value.ready)return;
   const item=row?copy(row.item):{};
   editing.value={kind:active.value,id:row?.id||null,item,status:row?.status||"clean",version:row?versions.value.get(JSON.stringify([active.value,row.id])):null};
-  form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";
+  form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";if(active.value==="exhibitions")loadImages();
 }
 function closeEditor(){editing.value=null;editorError.value=""}
 async function saveCloud(method,body){
@@ -403,6 +405,13 @@ async function saveEditor(){
       if(value===String(fieldValue(before,key,type)))continue;
       if(type==="date"||type==="datetime-local")item[key]=value?new Date(value+(type==="date"?"T00:00:00":"")+"+09:00").toISOString():null;
       else item[key]=value;
+    }
+    if(kind==="exhibitions"){
+      const name=String(form.value.imageFileName||"").trim();
+      if(!name)throw Error("전시 포스터를 선택해 주세요.");
+      if(posterUsed(name,id))throw Error("이미 다른 전시에 연결된 포스터입니다.");
+      if(name!==fileName(before)&&!availablePosters.value.some(img=>img.name===name))throw Error("포스터 목록에서 이미지를 선택해 주세요.");
+      if(cloudMode.value){const latest=await dbRequest("/api/records?kind=exhibitions");if(latest.records.some(r=>r.id!==id&&fileName(r.data)===name))throw Error("다른 전시에 이미 연결된 포스터입니다. 목록을 새로고침해 주세요.");}
     }
     if(!String(item.title||"").trim())throw Error("자료명을 입력해 주세요.");
     if(kind==="exhibitions"&&(!item.startDate||(item.endDate&&Date.parse(item.endDate)<Date.parse(item.startDate))))throw Error("전시 기간을 확인해 주세요.");
@@ -523,4 +532,5 @@ th,td{padding:12px 14px;border-bottom:1px solid #ededeb;vertical-align:middle}th
 .image-actions{display:flex;gap:6px;align-items:center}.image-actions>*{flex:1}.image-replace{position:relative;overflow:hidden;text-align:center;border:1px solid #d8ded7;border-radius:6px;padding:6px;cursor:pointer}.image-replace input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.image-actions button{color:#a33333}
 .image-upload{display:grid;grid-template-columns:minmax(160px,240px) minmax(0,1fr);align-items:start;gap:20px}.image-upload .upload-preview{min-width:0;height:240px;display:flex;align-items:center;justify-content:center;background:#eceee8;border:1px solid #e0e3db;border-radius:8px;overflow:hidden;color:#68756b;font-size:13px}.upload-preview img{width:100%;height:100%;object-fit:contain}.image-upload .upload-fields{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:10px}.upload-fields .preview-meta{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.preview-meta small{color:#68756b}@media(max-width:760px){.image-upload{grid-template-columns:1fr}}
 .image-category-menu{display:flex;gap:8px;align-items:center}.image-category-menu button{min-width:80px;padding:9px 16px;border:1px solid #dce2d9;background:#fff;color:#263b32;border-radius:6px;font-weight:600}.image-category-menu button.selected{background:#263b32;color:#fff;border-color:#263b32}
+.poster-picker{display:flex;flex-direction:column;gap:8px}.poster-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:280px;overflow:auto}.poster-options button{min-width:0;padding:5px;border:1px solid #ddd;background:white;border-radius:5px}.poster-options button.selected{border:2px solid #263b32;background:#e4eee5}.poster-options img{width:100%;height:100px;object-fit:contain}.poster-options small{display:block;overflow-wrap:anywhere;font-size:10px}
 </style>
