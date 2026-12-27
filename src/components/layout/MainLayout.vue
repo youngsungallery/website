@@ -2,7 +2,7 @@
   <div class="layout-root">
     <header class="site-header">
       <div class="header-inner">
-        <RouterLink to="/" class="brand">영선갤러리</RouterLink>
+        <RouterLink to="/" class="brand"><span>영선갤러리</span><small>YOUNGSUN GALLERY</small></RouterLink>
 
         <nav class="menu">
           <RouterLink class="menu-item" to="/exhibitions">전시</RouterLink>
@@ -32,7 +32,7 @@ import SiteFooter from "@/components/layout/SiteFooter.vue";
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
+  background: #faf9f6;
   color: #111;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
     "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
@@ -45,7 +45,7 @@ import SiteFooter from "@/components/layout/SiteFooter.vue";
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(250, 249, 246, 0.96);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
@@ -53,7 +53,7 @@ import SiteFooter from "@/components/layout/SiteFooter.vue";
 .header-inner {
   max-width: 1320px;
   margin: 0 auto;
-  padding: 18px 20px;
+  padding: 24px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -104,6 +104,7 @@ import SiteFooter from "@/components/layout/SiteFooter.vue";
 .main-inner {
   max-width: 1320px;
   margin: 0 auto;
-  padding: 36px 20px 96px;
+  padding: 48px 24px 96px;
 }
+.brand{display:flex;flex-direction:column;gap:5px;font-size:22px;font-weight:500}.brand small{font-size:10px;letter-spacing:.18em;font-weight:400}.menu-item{font-size:15px}.menu-item.router-link-active{border-bottom:1px solid #263b32}@media(max-width:640px){.header-inner{padding:16px}.main-inner{padding:28px 16px 64px}.brand{font-size:18px}}
 </style>
