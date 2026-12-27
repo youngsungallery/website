@@ -45,6 +45,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { loadGallery } from "@/lib/publicGallery";
 import { formatDuration } from "@/lib/timeCountdown";
 
 const exhibitions=ref([]),lectures=ref([]),loadError=ref(false);
@@ -66,9 +67,7 @@ onMounted(async () => {
     nowMs.value = Date.now();
   }, 1000);
   try {
-    const response = await fetch(import.meta.env.BASE_URL + "data/exhibitions.json",{cache:"no-cache"});
-    if (!response.ok) throw new Error("Home data request failed");
-    const {data}=await response.json();
+    const data=await loadGallery();
     exhibitions.value=data.exhibitions.filter(e=>!e.deleted);
     lectures.value=data.lectures.filter(l=>!l.deleted);
   } catch (error) {
@@ -179,4 +178,5 @@ const currentTimer = computed(() => {
 }
 
 .hero-lectures{margin-top:18px}.lecture-card{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid #eee}.lecture-card img{width:85px;object-fit:contain;align-self:flex-start}.lecture-card p{font-size:13px;color:#555;margin:5px 0}
+.hero-inner{grid-template-columns:minmax(220px,38%) 1fr;gap:clamp(24px,6vw,84px);align-items:start}.hero-poster{width:100%;border-radius:0}.meta-card{background:transparent;border:0;border-radius:0;padding:24px 0}.ex-title{font-size:clamp(26px,4vw,48px);font-weight:500;line-height:1.25}.ex-period{font-size:15px}.timer-pill{border:0;background:transparent;padding:12px 0;border-radius:0}.hero-lectures{border-top:1px solid #d9d7d0;padding-top:20px}@media(max-width:640px){.hero-inner{grid-template-columns:1fr}.meta-card{padding:0}}
 </style>
