@@ -60,7 +60,7 @@
           <div class="filters image-filters"><div class="image-category-menu" role="group" aria-label="이미지 분류"><button v-for="(label,key) in imageCategories" :key="key" type="button" :class="{selected:imageCategory===key}" :aria-pressed="imageCategory===key" @click="imageCategory=key">{{label}}</button></div><input v-model="imageQuery" type="search" placeholder="파일명 또는 폴더 검색" aria-label="이미지 검색"/></div>
           <p v-if="imageError" class="notice error" role="alert">{{imageError}}</p>
           <p v-if="imageBusy" class="muted">이미지 목록을 불러오는 중…</p>
-          <div class="image-grid"><article v-for="img in imageVisible" :key="img.path" class="image-card"><a :href="img.url" target="_blank" rel="noopener noreferrer"><img :src="img.url" :alt="img.name" loading="lazy" referrerpolicy="no-referrer"/></a><small>{{imageCategories[img.category]}}</small><strong :title="img.path">{{img.name}}</strong><button v-if="view==='데이터 관리'" @click="copyImage(img)">파일명 복사</button><div v-if="view==='데이터 관리'&&img.path.split('/').length===3&&img.name.endsWith('.png')" class="image-actions"><label class="image-replace">교체<input type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy||imageBusy" @change="replaceImage(img,$event)"/></label><button :disabled="uploadBusy||imageBusy" @click="deleteImage(img)">삭제</button></div></article></div>
+          <div class="image-grid"><article v-for="img in imageVisible" :key="img.path" class="image-card"><a :href="img.url" target="_blank" rel="noopener noreferrer"><img :src="img.url" :alt="img.name" loading="lazy" referrerpolicy="no-referrer"/></a><small>{{imageCategories[img.category]}}</small><strong :title="img.path">{{img.name}}</strong><button v-if="view==='데이터 관리'" @click="copyImage(img)">파일명 복사</button><div v-if="view==='데이터 관리'&&img.path.split('/').length===3&&img.name.endsWith('.png')" class="image-actions"><label v-if="img.category!=='art'" class="image-replace">교체<input type="file" accept=".png,.jpg,.jpeg,.webp" :disabled="uploadBusy||imageBusy" @change="replaceImage(img,$event)"/></label><button :disabled="uploadBusy||imageBusy||workImageLocked(img)" @click="deleteImage(img)">삭제</button></div></article></div>
           <p v-if="imageLoaded&&!imageFiltered.length" class="empty">검색 결과가 없습니다.</p>
           <p v-if="imageCopyMessage" class="muted" role="status">{{imageCopyMessage}}</p>
           <div v-if="imageLoaded" class="pager"><button :disabled="imagePage<=1" @click="imagePage--">이전</button><span>{{imagePage}} / {{imagePages}} · {{imageFiltered.length}}건</span><button :disabled="imagePage>=imagePages" @click="imagePage++">다음</button></div>
@@ -89,7 +89,7 @@
             <option value="all">전체 상태</option>
             <option v-for="(name,key) in statuses" :key="key" :value="key">{{name}}</option>
           </select>
-          <button class="primary" :disabled="!state.ready||busy||!storageOK" @click="openEditor()">+ 신규 등록</button>
+          <button v-if="active!=='works'" class="primary" :disabled="!state.ready||busy||!storageOK" @click="openEditor()">+ 신규 등록</button>
         </div>
       </div>
       <div class="tablewrap" :class="{'works-table':active==='works'}">
@@ -123,7 +123,7 @@
             <div class="formgrid">
               <label v-for="field in schemas[editing.kind].filter(f=>f[0]!=='exhibitionId')" :key="field[0]" :class="{'poster-field':['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'}">{{field[1]}}
                 <select v-if="field[2]==='exhibition'" v-model="form[field[0]]"><option value="">연결 없음</option><option v-for="ex in exhibitionOptions" :key="ex.id" :value="ex.id">{{ex.item.title}}{{matchingExhibitions.some(r=>r.id===ex.id)?" · 일정 일치":""}}</option></select>
-                <div v-else-if="['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><button v-if="editing.kind==='lectures'" type="button" @click="form.imageFileName=''">포스터 없음</button><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" @change="field[0]==='dateTime'&&matchLectureExhibition()" :type="field[2]||'text'" :required="field[0]==='title'||field[0]==='startDate'||field[0]==='dateTime'"/>
+                <div v-else-if="['exhibitions','lectures'].includes(editing.kind)&&field[0]==='imageFileName'" class="poster-picker"><button type="button" :disabled="imageBusy" @click="loadImages">포스터 목록 새로고침</button><small v-if="imageBusy">불러오는 중…</small><small v-if="imageError">{{imageError}}</small><button v-if="editing.kind==='lectures'" type="button" @click="form.imageFileName=''">포스터 없음</button><small v-if="form.imageFileName">선택: {{form.imageFileName}}</small><div class="poster-options"><button v-for="img in availablePosters" :key="img.path" type="button" :class="{selected:form.imageFileName===img.name}" @click="form.imageFileName=img.name"><img :src="img.url" :alt="img.name" loading="lazy"/><small>{{img.name}}</small></button></div><small v-if="imageLoaded&&!availablePosters.length">선택 가능한 포스터가 없습니다.</small></div><input v-else v-model="form[field[0]]" :readonly="editing.kind==='works'&&['code','imageFileName'].includes(field[0])" @change="field[0]==='dateTime'&&matchLectureExhibition()" :type="field[2]||'text'" :required="(editing.kind!=='works'&&field[0]==='title')||field[0]==='startDate'||field[0]==='dateTime'"/>
               </label>
               <div v-if="previewImage" class="image-preview"><img :src="previewImage" alt="이미지 미리보기" referrerpolicy="no-referrer"/></div>
             </div>
@@ -133,7 +133,7 @@
             <div class="actions editor-actions">
               <button v-if="editing.status!=='clean'&&editing.status!=='conflict'" type="button" :disabled="busy" @click="revertEditor">변경 취소</button>
               <button v-if="editing.status==='conflict'" type="button" :disabled="busy" @click="revertEditor">GitHub 원본 사용</button>
-              <button v-if="editing.id&&editing.status!=='deleted'" type="button" class="danger" :disabled="busy" @click="deleteEditor">{{cloudMode?"삭제":"삭제 예정"}}</button>
+              <button v-if="editing.kind==='works'" type="button" :disabled="busy" @click="clearWorkForm">정보 전체 초기화</button><button v-if="editing.kind!=='works'&&editing.id&&editing.status!=='deleted'" type="button" class="danger" :disabled="busy" @click="deleteEditor">{{cloudMode?"삭제":"삭제 예정"}}</button>
               <button class="primary" :disabled="busy" type="submit">{{editing.status==='conflict'?'편집 자료로 해결':cloudMode?'D1 저장':'임시 저장'}}</button>
             </div>
           </form>
@@ -235,6 +235,7 @@ async function uploadImage(){
     uploadMessage.value=savedName+" 등록 완료 · 커밋 "+result.commitSha.slice(0,7);
     imageCategory.value=savedCategory;imageQuery.value=savedName;imagePage.value=1;
     await loadImages();
+    if(category==="art")await reload();
     if(!imageRows.value.some(x=>x.path===result.path)){
       imageRows.value=[...imageRows.value,{path:result.path,sha:result.sha,name:savedName,category:savedCategory,url:"https://raw.githubusercontent.com/youngsungallery/IMG_DB/"+result.commitSha+"/"+result.path.split("/").map(encodeURIComponent).join("/")}].sort((a,b)=>b.path.localeCompare(a.path,"ko",{numeric:true}));
       imageLoaded.value=true;
@@ -338,6 +339,10 @@ onMounted(async()=>{
   if(!localDrafts.value){cloudMode.value=true;storageOK.value=false;}
   busy.value=false;await reload();
 });
+const workFields=["title","artist","medium","size","sizeExtra","year","purchasePrice","salePrice","owner","set","receivedDate"];
+function workHasData(item){return workFields.some(k=>item[k]!=null&&String(item[k]).trim()!=="")}
+function workImageLocked(img){return img.category==="art"&&(!cloudMode.value||!storageOK.value||rowsFor(state.value,"works").some(r=>fileName(r.item)===img.name&&workHasData(r.item)))}
+function clearWorkForm(){if(window.confirm("작품 정보를 모두 비울까요? 저장해야 이미지 삭제 잠금이 해제됩니다."))for(const k of workFields)form.value[k]="";}
 function fieldValue(item,key,type){
   if(key==="imageFileName")return fileName(item);
   if(type==="date")return kstDate(item[key]);
@@ -384,7 +389,7 @@ function commonPoster(name){return /exh_main_/i.test(name)&&!/^exh_main_\d{4}_\d
 function posterUsed(name,id,rows=rowsFor(state.value,editing.value?.kind||"exhibitions")){if(editing.value?.kind==="exhibitions"&&commonPoster(name))return false;return rows.some(r=>r.id!==id&&r.status!=="deleted"&&fileName(r.item)===name)}
 const availablePosters=computed(()=>imageRows.value.filter(img=>(editing.value?.kind==="lectures"?img.category==="spc":img.path.split("/")[1]==="exh"&&/exh_main_/i.test(img.name))&&img.path.split("/").length===3&&/\.png$/i.test(img.name)&&!posterUsed(img.name,editing.value?.id)));
 function openEditor(row){
-  if(busy.value||!storageOK.value||!state.value.ready)return;
+  if(busy.value||!storageOK.value||!state.value.ready||(active.value==="works"&&(!row||!cloudMode.value)))return;
   const item=row?copy(row.item):{};
   editing.value={kind:active.value,id:row?.id||null,item,status:row?.status||"clean",version:row?versions.value.get(JSON.stringify([active.value,row.id])):null};
   form.value=Object.fromEntries(schemas[active.value].map(([key,,type])=>[key,fieldValue(item,key,type)]));editorError.value="";if(["exhibitions","lectures"].includes(active.value))loadImages();if(active.value==="lectures")matchLectureExhibition();
@@ -431,17 +436,19 @@ async function saveEditor(){
       if(name&&name!==fileName(before)&&!availablePosters.value.some(img=>img.name===name))throw Error("포스터 목록에서 이미지를 선택해 주세요.");
       if(name&&cloudMode.value){const latest=await dbRequest("/api/records?kind="+kind);if(!(kind==="exhibitions"&&commonPoster(name))&&latest.records.some(r=>r.id!==id&&fileName(r.data)===name))throw Error("다른 자료에 이미 연결된 포스터입니다. 목록을 새로고침해 주세요.");}
     }
-    if(!String(item.title||"").trim())throw Error("자료명을 입력해 주세요.");
+    if(kind!=="works"&&!String(item.title||"").trim())throw Error("자료명을 입력해 주세요.");
     if(kind==="exhibitions"&&(!item.startDate||(item.endDate&&Date.parse(item.endDate)<Date.parse(item.startDate))))throw Error("전시 기간을 확인해 주세요.");
     if(kind==="lectures"&&!item.dateTime)throw Error("특강 일시를 입력해 주세요.");
     item.id=id||crypto.randomUUID();
     if(!id){item.deleted=false;item.createdAt=new Date().toISOString()}
     if(!same(item,before))item.updatedAt=new Date().toISOString();
+    if(kind==="works"&&!cloudMode.value)throw Error("D1 연결이 필요합니다.");
     if(cloudMode.value){if(id&&same(item,before)){closeEditor();return;}await saveCloud(id?"PUT":"POST",{kind,id:item.id,version:editing.value.version,data:item});return;}
     await applyEditor(editRecord(state.value,kind,item.id,item));
   }catch(e){editorError.value=e.message}
 }
 async function deleteEditor(){
+  if(editing.value?.kind==="works")return;
   if(!editing.value||busy.value)return;
   if(!window.confirm(cloudMode.value?"이 자료를 D1에서 삭제 처리할까요?":"이 자료를 삭제 예정으로 표시할까요?"))return;
   if(cloudMode.value){const {kind,id,version}=editing.value;await saveCloud("DELETE",{kind,id,version});return;}
