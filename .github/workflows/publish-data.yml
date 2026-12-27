@@ -1,113 +1,69 @@
-# FILE: .github/workflows/publish-data.yml
 name: Publish Firestore Data (data -> main)
-
+# Keep workflow name for existing Pages deployment trigger.
 on:
   workflow_dispatch:
-
+  schedule:
+    - cron: '0 15 * * *'
 permissions:
   contents: write
-
 concurrency:
-  group: "publish-data"
-  cancel-in-progress: true
-
+  group: publish-data
+  cancel-in-progress: false
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     steps:
-      - name: Checkout (full history)
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-          # ✅ PAT로 push할 거라 기본 자격증명은 끔
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install
-        run: npm ci
-
-      - name: Configure Git
+          ref: main
+      - name: Fetch D1 snapshot and prepare public data
+        env:
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
         run: |
-          set -e
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request
+          secret = os.environ['SYNC_SECRET']
+          if not secret: raise RuntimeError('Missing SYNC_SECRET')
+          url = 'https://youngsungallery-api.evepoi.workers.dev/api/sync/snapshot'
+          req = urllib.request.Request(url, headers={'Authorization':'Bearer '+secret})
+          with urllib.request.urlopen(req, timeout=60) as res:
+              snap = json.load(res)
+          assert isinstance(snap['watermark'], int) and isinstance(snap['total'], int)
+          pathlib.Path(os.environ['RUNNER_TEMP'], 'gallery-sync.json').write_text(json.dumps({k:snap[k] for k in ('watermark','total','receipt')}))
+          if not snap['total']: exit()
+          assert 'exhibitions.json' in snap['files']
+          for name, data in snap['files'].items():
+              assert name in ('exhibitions.json','works.json')
+              path = pathlib.Path('public/data', name)
+              if path.exists() and json.loads(path.read_text(encoding='utf-8')) == data: continue
+              path.write_text(json.dumps(data, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+          PY
+      - name: Commit and push changed data
+        run: |
           git config user.name "youngsun-publish-bot"
           git config user.email "youngsun-publish-bot@users.noreply.github.com"
-
-      - name: Set origin with PAT token
-        env:
-          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
-        run: |
-          set -e
-          if [ -z "${PUSH_TOKEN}" ]; then
-            echo "ERROR: secrets.PUSH_TOKEN is empty."
-            echo "Add repository secret: PUSH_TOKEN (PAT with 'repo' scope or fine-grained with Contents: Read+Write)."
-            exit 1
-          fi
-
-          # origin을 PAT 기반으로 교체
-          git remote set-url origin "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-
-          # 원격 최신 상태 확보
-          git fetch origin --prune
-
-      # 1) data 브랜치 준비
-      - name: Checkout data branch
-        run: |
-          set -e
-          if git show-ref --verify --quiet refs/remotes/origin/data; then
-            git checkout -B data origin/data
-          else
-            git checkout -b data
-          fi
-
-      # 2) Firestore -> public/data 생성/갱신 (data에 커밋/푸시)
-      - name: Publish Firestore -> public/data (commit on data)
-        id: publish_data
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          set -e
-
-          node scripts/publish-firestore-to-public.mjs
-
-          # ✅ 데이터 폴더만 반영
           git add public/data
-
-          if git diff --cached --quiet; then
-            echo "No data changes on data branch."
-            echo "changed=false" >> $GITHUB_OUTPUT
-            exit 0
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): publish D1 snapshot"
+            git push origin HEAD:main
           fi
-
-          git commit -m "chore(data): publish firestore to public/data"
-          git push origin data
-
-          echo "changed=true" >> $GITHUB_OUTPUT
-
-      # 3) main에 "data의 public/data만" 덮어쓰기 sync 후 커밋/푸시
-      - name: Sync public/data from data -> main (commit/push on main)
-        if: steps.publish_data.outputs.changed == 'true'
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+      - name: Acknowledge published snapshot
+        env:
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
         run: |
-          set -e
-
-          git fetch origin --prune
-
-          # main 최신으로 강제 정렬
-          git checkout -B main origin/main
-
-          # data의 public/data만 스냅샷처럼 덮어쓰기 (merge 충돌 회피)
-          git checkout data -- public/data
-          git add public/data
-
-          if git diff --cached --quiet; then
-            echo "Main already has latest data."
-            exit 0
-          fi
-
-          git commit -m "chore(data): sync published data into main"
-          git push origin main
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, urllib.request
+          snap = json.loads(pathlib.Path(os.environ['RUNNER_TEMP'], 'gallery-sync.json').read_text())
+          if not snap['total']: exit()
+          body = {k:snap[k] for k in ('watermark','receipt')}
+          body['commitSha'] = subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          req = urllib.request.Request('https://youngsungallery-api.evepoi.workers.dev/api/sync/ack', data=json.dumps(body).encode(), headers={'Authorization':'Bearer '+os.environ['SYNC_SECRET'],'Content-Type':'application/json'},method='POST')
+          with urllib.request.urlopen(req, timeout=60) as res:
+              result = json.load(res)
+          if not result.get('success'): raise RuntimeError('Acknowledgement failed')
+          print('Acknowledged:',result['acknowledged'],'Pending:',result['pendingChanges'])
+          PY
