@@ -3,6 +3,7 @@
 <h2>온라인 전시</h2>
 <p class="muted">특별기획전 추천 및 구성 초안</p>
 <form @submit.prevent="preview=true">
+<label>기존 전시 연계<select v-model="linked" @change="selectExhibition"><option value="">독립 기획전</option><option v-for="e in exhibitions" :key="e.id" :value="e.id">{{e.title}}</option></select></label><img v-if="poster" :src="poster" alt="연계 전시 포스터" style="max-height:180px;max-width:100%;object-fit:contain"/>
 <div class="fields">
 <label>전시명<input v-model.trim="title" required/></label>
 <label>부제<input v-model.trim="subtitle"/></label>
@@ -24,8 +25,9 @@
 </template>
 <script setup>
 import {ref,computed} from 'vue';
-const props=defineProps({works:{type:Array,default:()=>[]}});
+const props=defineProps({works:{type:Array,default:()=>[]},exhibitions:{type:Array,default:()=>[]}});
 const title=ref(''),subtitle=ref(''),start=ref(''),end=ref(''),description=ref(''),query=ref(''),selected=ref([]),cover=ref(''),preview=ref(false);
+const linked=ref("");const poster=computed(()=>props.exhibitions.find(e=>e.id===linked.value)?.image);function selectExhibition(){const e=props.exhibitions.find(e=>e.id===linked.value);if(e)title.value=e.title||""}
 const filtered=computed(()=>props.works.filter(w=>[w.title,w.artist,w.id].some(v=>String(v??'').toLowerCase().includes(query.value.trim().toLowerCase()))));
 const chosen=computed(()=>selected.value.map(id=>props.works.find(w=>w.id===id)).filter(Boolean));
 const representative=computed(()=>chosen.value.find(w=>w.id===cover.value)||chosen.value[0]);
