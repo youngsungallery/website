@@ -33,3 +33,9 @@ function signOut(){logoutAdmin();router.replace("/admin/login")}
 .admin-main :deep(.sidebar){top:86px}
 .admin-main :deep(.admin-login){margin:80px auto;padding:30px;background:white;border:1px solid #e4e6df;border-radius:14px}
 </style>
+
+<style>
+/* Keep scrolling available while hiding native scrollbar tracks. */
+html, body, * { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+</style>
