@@ -8,8 +8,6 @@
         <p class="nav-caption">데이터 관리</p>
         <button :class="{selected:view==='images'}" :disabled="!!editing" @click="view='images'">이미지 DB</button>
         <button :class="{selected:view==='데이터 관리'}" :disabled="!!editing" @click="view='데이터 관리'">데이터 관리</button>
-        <p class="nav-caption">시스템</p>
-        <button :class="{selected:view==='환경 설정'}" :disabled="!!editing" @click="view='환경 설정'">환경 설정</button>
     <section class="status-bar" aria-label="운영 상태">
       <div class="status-info">
         <div class="status-items">
